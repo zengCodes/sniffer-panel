@@ -11,6 +11,9 @@ node_modules
 dist-ssr
 *.local
 
+# 本地临时目录(构建日志、LOGO 中间产物等),不入库
+.tmp-export/
+
 # 构建产物只保留单文件 user.js:GitHub Raw 直装 + 脚本管理器自动更新要用
 dist/*
 !dist/sniffer-panel.user.js
