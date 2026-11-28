@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随深色主题 */
+.sp-root {
+  color-scheme: dark;
+}
+
+/* Shadow DOM 内的滚动条 */
+.sp-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+.sp-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.sp-scroll::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 9999px;
+}
+.sp-scroll::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
+}
+.sp-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 抽屉滑入/滑出动效 */
+.sp-drawer-enter-active,
+.sp-drawer-leave-active {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s;
+}
+.sp-drawer-enter-from,
+.sp-drawer-leave-to {
+  transform: translateX(100%);
+}
+
+/* 未读徽章弹跳 */
+@keyframes sp-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.sp-pop {
+  animation: sp-pop 0.3s ease-out;
+}

@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "message": "ok",
+  "count": 8,
+  "data": {
+    "list": [
+      { "id": 1, "name": "张三", "role": "admin", "email": "zhangsan@example.com", "active": true, "balance": 1250.5 },
+      { "id": 2, "name": "李四", "role": "editor", "email": "lisi@example.com", "active": false, "balance": 0 },
+      { "id": 3, "name": "王五", "role": "viewer", "email": "wangwu@example.com", "active": true, "balance": 99.99 },
+      { "id": 4, "name": "赵六", "role": "editor", "email": "zhaoliu@example.com", "active": true, "balance": 320 },
+      { "id": 5, "name": "孙七", "role": "viewer", "email": "sunqi@example.com", "active": null, "balance": null },
+      { "id": 6, "name": "周八", "role": "admin", "email": "zhouba@example.com", "active": true, "balance": 4096 },
+      { "id": 7, "name": "吴九", "role": "viewer", "email": "wujiu@example.com", "active": false, "balance": 7.77 },
+      { "id": 8, "name": "郑十", "role": "editor", "email": "zhengshi@example.com", "active": true, "balance": 65536 }
+    ],
+    "page": 1,
+    "pageSize": 8,
+    "total": 8
+  }
+}

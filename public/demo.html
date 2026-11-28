@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>抓包面板 Demo 目标页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; color: #e4e4e7; background: #18181b; }
+    h1 { font-size: 20px; } p { color: #a1a1aa; font-size: 14px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+    button { padding: 12px 16px; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #e4e4e7; cursor: pointer; text-align: left; }
+    button:hover { background: #3f3f46; }
+    small { color: #71717a; display: block; margin-top: 4px; }
+  </style>
+  <!-- 引入构建产物:模拟用户脚本已在页面注入并生效 -->
+  <script src="/sniffer-panel.user.js"></script>
+</head>
+<body>
+  <h1>抓包面板 Demo 目标页</h1>
+  <p>
+    本页面模拟"目标网站":右下角应有<strong>⚡ 抓包</strong>浮动按钮。
+    点击下方按钮发起请求(故意包含大响应体、404、XHR 混用等场景),
+    然后打开抓包面板查看捕获结果。
+  </p>
+  <div class="grid">
+    <button onclick="fetchUsers()">GET 用户列表(fetch)<small>普通 JSON,可展开 JSON 树</small></button>
+    <button onclick="fetchBig()">GET 大响应体(fetch)<small>约 4.5MB JSON,验证 JSON 树懒展开</small></button>
+    <button onclick="fetchHuge()">GET 超大响应体(fetch)<small>约 12MB,超内存阈值,验证 IndexedDB 按需读取与下载</small></button>
+    <button onclick="xhrUsers()">GET 用户列表(XHR)<small>XMLHttpRequest 途径同样捕获</small></button>
+    <button onclick="xhrBig()">GET 大响应体(XHR)<small>验证 XHR 的大 body</small></button>
+    <button onclick="postSave()">POST 保存(fetch)<small>带请求体 + 201 响应</small></button>
+    <button onclick="fetch404()">GET 不存在接口(fetch)<small>404 状态码染色验证</small></button>
+  </div>
+  <script>
+    function fetchUsers() { fetch('/api/users.json').then(r => r.json()).then(d => console.log('users', d.count)); }
+    function fetchBig() { fetch('/api/big.json').then(r => r.json()).then(d => console.log('big bytes:', d.data.list.length)); }
+    function fetchHuge() { fetch('/api/huge.json').then(r => r.json()).then(d => console.log('huge bytes:', d.data.list.length)); }
+    function xhrUsers() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/users.json');
+      xhr.onload = () => console.log('xhr users ok');
+      xhr.send();
+    }
+    function xhrBig() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/big.json');
+      xhr.onload = () => console.log('xhr big ok');
+      xhr.send();
+    }
+    function postSave() {
+      fetch('/api/save.json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'demo', tags: ['a', 'b'] }) });
+    }
+    function fetch404() { fetch('/api/not-exist').catch(() => {}); }
+  </script>
+</body>
+</html>
