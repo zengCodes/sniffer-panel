@@ -1,6 +1,6 @@
 # ⚡ API Sniffer Panel · 接口抓包面板
 
-一个浏览器用户脚本:给任意网页的右下角加一个"抓包"小按钮,把页面发出的 fetch / XHR 请求统统记下来,点开就是一个常驻页面的迷你 Network 面板——JSON 树随便展开,几 MB 的大响应也不卡,还能一键导出。
+一个网页接口抓包工具,提供**油猴脚本**与**浏览器扩展**两种形态(同一份源码构建):给任意网页的右下角加一个"抓包"小按钮,把页面发出的 fetch / XHR 请求统统记下来,点开就是一个常驻页面的迷你 Network 面板——JSON 树随便展开,几 MB 的大响应也不卡,还能一键导出。
 
 > 面向用户脚本平台的通用脚本说明(发布用),见 [userscript-description.md](./userscript-description.md)。
 
@@ -38,6 +38,8 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 
 ## 安装
 
+### 方式一:油猴脚本
+
 **第一步**:装一个用户脚本管理器(任选其一)
 
 - [脚本猫 ScriptCat](https://scriptcat.org/)(国内推荐)
@@ -49,6 +51,16 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 > https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/dist/sniffer-panel.user.js
 
 安装后访问任意网页,右下角出现带 LOGO 的"抓包"按钮即生效。脚本带 `@updateURL`,之后改代码推到仓库,管理器会自动检查更新。
+
+### 方式二:浏览器扩展(Chrome / Edge 等 Chromium 系)
+
+不想装脚本管理器,可以直接用扩展版:
+
+1. 本地 `pnpm build` 得到 `dist-extension/`(解包目录)与 `dist-extension.zip`;
+2. 打开 `chrome://extensions`(Edge 为 `edge://extensions`),右上角开启"开发者模式";
+3. 拖入 `dist-extension.zip`,或点"加载已解压的扩展程序"选择 `dist-extension/` 目录。
+
+扩展与脚本功能完全一致:manifest 声明 `world: "MAIN"`,和油猴 `@grant none` 一样直接运行在页面上下文,右下角同样出现浮动按钮。要求 Chromium 111+;Firefox 的 MV3 对 MAIN world 的支持(128+)未经验证,不在支持范围。
 
 ## 使用说明
 
@@ -79,11 +91,14 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 ## 开发
 
 ```bash
-pnpm install        # 装依赖
-pnpm dev            # 开发模式(浏览器访问 dev server,脚本已注入)
-pnpm build          # 类型检查 + 构建,产物在 dist/sniffer-panel.user.js
-pnpm preview        # 预览构建产物,访问 http://localhost:4173/demo.html 体验
-node scripts/gen-big-json.mjs   # 重新生成 public/api 下的 big/huge.json 测试大文件
+pnpm install           # 装依赖
+pnpm dev               # 开发模式(浏览器访问 dev server,脚本已注入)
+pnpm build             # 类型检查 + 全量构建:油猴脚本 + 浏览器扩展
+pnpm build:userscript  # 只构建油猴脚本,产物在 dist/sniffer-panel.user.js
+pnpm build:extension   # 只构建浏览器扩展,产物在 dist-extension/ + dist-extension.zip
+pnpm preview           # 预览构建产物,访问 http://localhost:4173/demo.html 体验
+node scripts/gen-big-json.mjs      # 重新生成 public/api 下的 big/huge.json 测试大文件
+python scripts/make-logo-assets.py # 更换 LOGO 后重新缩放出各尺寸 favicon(含扩展图标 48px)
 ```
 
 `public/demo.html` 是一个模拟"目标网站"的测试页,故意包含大响应、404、XHR 混用等场景;`big.json`(~3MB)与 `huge.json`(~10MB)体积太大不入库,用上面的脚本现生成。
@@ -108,13 +123,29 @@ src/
     ├── RecordDetail.vue # 详情(JSON 树 / Raw / Headers)
     ├── JsonTree.vue     # 递归 JSON 树(分批渲染)
     └── utils.ts         # 格式化、下载、剪贴板等工具
+
+extension/
+├── manifest.json        # 扩展 manifest 模板(MV3 + world MAIN;version 为占位,构建时从 package.json 注入)
+vite.config.extension.ts # 扩展构建配置(与油猴共用 src/main.ts 入口,lib mode 输出 IIFE)
+scripts/
+├── make-logo-assets.py  # LOGO 缩放出各尺寸 favicon(含扩展图标 48px)
+└── pack-extension.mjs   # 把 dist-extension/ 打成商店发布格式 zip(根目录即 manifest.json)
+```
+
+两种形态的产物:
+
+```
+dist/sniffer-panel.user.js   # 油猴脚本(单文件 IIFE)
+dist-extension/              # 扩展解包目录(chrome://extensions 加载)
+dist-extension.zip           # 扩展发布包(zip 根即 manifest.json)
 ```
 
 ## 已知限制
 
 - 二进制响应(Blob / ArrayBuffer / FormData)只显示大小,不解码;
 - 个别站点 CSP 严格或注入时序特殊,可能抓不全(`@grant none` 脚本的固有情况);
-- 页面上下文运行意味着页面可检测到脚本存在,详见上文"安全设计"第 7 条。
+- 页面上下文运行意味着页面可检测到脚本存在,详见上文"安全设计"第 7 条;
+- 扩展形态要求 Chromium 111+(Chrome / Edge 等);Firefox 的 MV3 MAIN world 需 128+,未验证,不在支持范围。
 
 ## License
 

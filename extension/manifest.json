@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "接口抓包面板",
+  "version": "0.0.0",
+  "description": "捕获页面 fetch/XHR 的 JSON 响应,内置查看面板;大响应体不受 DevTools 渲染限制",
+  "homepage_url": "https://github.com/zengCodes/sniffer-panel",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["sniffer-panel.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}

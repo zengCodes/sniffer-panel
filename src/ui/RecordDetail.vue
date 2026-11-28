@@ -22,9 +22,16 @@ const record = computed(() => store.records.find((r) => r.id === store.selectedI
 const PARSE_LIMIT = 2 * 1024 * 1024;
 // 超过该大小时解析内存约为文本的 3~5 倍,按钮上提示风险
 const HARD_WARN_LIMIT = 50 * 1024 * 1024;
-const parsed = ref<{ ok: boolean; data?: unknown; error?: string; large?: boolean } | null>(null);
+const parsed = ref<{ ok: boolean; data?: unknown; error?: string; large?: boolean; nonJson?: boolean } | null>(null);
 const forceParsing = ref(false);
 const parseMs = ref(0);
+
+/** 是否按 JSON 处理:content-type 声明 json,或内容以 { [ 开头(服务端漏标类型时按内容嗅探) */
+function isJsonLike(ctype: string, body: string): boolean {
+  if (ctype.toLowerCase().includes('json')) return true;
+  const head = body.slice(0, 100).trimStart();
+  return head.startsWith('{') || head.startsWith('[');
+}
 
 watch(
   () => record.value?.id,
@@ -53,6 +60,17 @@ watch(
         ok: false,
         error: '该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求',
       };
+      return;
+    }
+    // 非 JSON 响应(text/plain、text/html 等):不尝试解析,提示后自动切到 Raw
+    if (body && !isJsonLike(record.value?.contentType ?? '', body)) {
+      const ct = record.value?.contentType || '';
+      parsed.value = {
+        ok: false,
+        nonJson: true,
+        error: ct ? `响应类型为 ${ct},非 JSON 数据` : '响应未声明 content-type,内容非 JSON',
+      };
+      if (tab.value === 'JSON') tab.value = 'Raw';
       return;
     }
     if (body && body.length <= PARSE_LIMIT) {
@@ -109,6 +127,19 @@ function headerMasked(h: HeaderPair): boolean {
   return isSensitiveHeader(h.name) && !settings.showSecrets;
 }
 
+// Headers 页请求体格式化:合法 JSON 美化为缩进文本;超过该阈值不解析(防卡 DOM),按原文截断展示
+const PRETTY_REQ_LIMIT = 200 * 1024;
+const prettyReqBody = computed(() => {
+  const raw = record.value?.reqBody ?? '';
+  if (!raw || raw.length > PRETTY_REQ_LIMIT) return null;
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return null;
+  }
+});
+const prettyReqTruncated = computed(() => (prettyReqBody.value?.length ?? 0) > PRETTY_REQ_LIMIT);
+
 function downloadRecord(): void {
   if (!record.value) return;
   downloadText(`record-${record.value.id}.json`, JSON.stringify(record.value, null, 2));
@@ -157,9 +188,9 @@ function downloadRecord(): void {
 
       <div class="flex shrink-0 items-center gap-1">
         <button
-          :title="copied ? '已复制' : '复制响应体'"
-          class="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
-          :class="copied ? 'text-emerald-400' : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-100'"
+          :title="!fullBody ? '响应体为空,无可复制内容' : copied ? '已复制' : '复制响应体'"
+          class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          :class="copied ? 'text-emerald-400' : 'text-zinc-400 enabled:hover:bg-white/10 enabled:hover:text-zinc-100'"
           :disabled="!fullBody"
           @click="copyBody"
         >
@@ -170,8 +201,8 @@ function downloadRecord(): void {
           </svg>
         </button>
         <button
-          title="下载响应体文件"
-          class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          :title="!fullBody ? '响应体为空,无可下载内容;需要完整信息请用右侧「导出整条记录」' : '下载响应体文件'"
+          class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-white/10 enabled:hover:text-zinc-100"
           :disabled="!fullBody"
           @click="downloadBody"
         >
@@ -207,12 +238,22 @@ function downloadRecord(): void {
         </div>
         <div v-else class="rounded-lg bg-zinc-900 p-4 ring-1 ring-white/10">
           <p class="text-xs text-amber-400">{{ parsed?.error || '响应体为空' }}</p>
-          <p v-if="parsed?.large" class="mt-1 text-[11px] text-zinc-500">
-            树组件已做分批渲染,可直接解析查看;超过 {{ fmtBytes(HARD_WARN_LIMIT) }} 时解析内存占用较大{{ fullBody.length > HARD_WARN_LIMIT ? `(当前 ${sizeLabel},建议下载文件)` : '' }}
-          </p>
-          <p v-else class="mt-1 text-[11px] text-zinc-500">该响应不是合法 JSON,可切换到 Raw / Headers 查看</p>
+          <p v-if="parsed?.nonJson" class="mt-1 text-[11px] text-zinc-500">已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容</p>
+          <template v-else>
+            <p v-if="parsed?.large" class="mt-1 text-[11px] text-zinc-500">
+              树组件已做分批渲染,可直接解析查看;超过 {{ fmtBytes(HARD_WARN_LIMIT) }} 时解析内存占用较大{{ fullBody.length > HARD_WARN_LIMIT ? `(当前 ${sizeLabel},建议下载文件)` : '' }}
+            </p>
+            <p v-else class="mt-1 text-[11px] text-zinc-500">该响应不是合法 JSON,可切换到 Raw / Headers 查看</p>
+          </template>
           <button
-            v-if="parsed?.large && fullBody && !forceParsing"
+            v-if="parsed?.nonJson"
+            class="mt-3 rounded-md bg-sky-600/80 px-3 py-1.5 text-xs text-white transition-colors hover:bg-sky-500"
+            @click="tab = 'Raw'"
+          >
+            切换到 Raw 查看
+          </button>
+          <button
+            v-else-if="parsed?.large && fullBody && !forceParsing"
             class="mt-3 rounded-md bg-sky-600/80 px-3 py-1.5 text-xs text-white transition-colors hover:bg-sky-500"
             @click="parseLarge"
           >
@@ -242,7 +283,14 @@ function downloadRecord(): void {
             <div class="space-y-1.5 rounded-lg bg-zinc-900 p-3 font-mono text-xs ring-1 ring-white/10">
               <div class="break-all"><span class="text-zinc-500">URL:</span><span class="text-zinc-300"> {{ record.url }}</span></div>
               <div><span class="text-zinc-500">方法:</span><span class="text-zinc-300"> {{ record.method }}</span><span class="ml-3 text-zinc-500">来源:</span><span class="text-zinc-300"> {{ record.source }}</span><span class="ml-3 text-zinc-500">耗时:</span><span class="text-zinc-300"> {{ record.duration }}ms</span></div>
-              <div v-if="record.reqBody" class="break-all"><span class="text-zinc-500">请求体:</span><span class="text-zinc-300"> {{ record.reqBody.slice(0, 2000) }}</span></div>
+              <div v-if="record.reqBody" class="break-all">
+                <span class="text-zinc-500">请求体:</span>
+                <template v-if="prettyReqBody">
+                  <pre class="sp-scroll mt-1.5 max-h-72 overflow-auto rounded bg-black/30 p-2 font-mono text-xs break-all whitespace-pre-wrap text-zinc-300">{{ prettyReqBody.slice(0, PRETTY_REQ_LIMIT) }}</pre>
+                  <div v-if="prettyReqTruncated" class="mt-1 text-[11px] text-amber-400">请求体较大,格式化后仅渲染前 {{ fmtBytes(PRETTY_REQ_LIMIT) }},完整内容请用顶栏「导出整条记录」</div>
+                </template>
+                <span v-else class="text-zinc-300"> {{ record.reqBody.slice(0, 2000) }}</span>
+              </div>
             </div>
           </section>
 

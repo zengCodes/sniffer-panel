@@ -12,7 +12,17 @@ const iconDataUrl = `data:image/png;base64,${readFileSync(
   new URL('./public/logo/favicon-64.png', import.meta.url),
 ).toString('base64')}`;
 
+// 版本号单一来源:package.json(扩展 manifest 的 version 也在构建时从这里注入)
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
 export default defineConfig({
+  // dev server 端口锁死 5277:monkey 默认 5173 与 hub-sync-web 撞车(面板注册表也用 CLI 参数再锁一次)
+  server: {
+    port: 5277,
+    strictPort: true,
+  },
   plugins: [
     vue(),
     tailwindcss(),
@@ -21,7 +31,7 @@ export default defineConfig({
       userscript: {
         name: '接口抓包面板',
         namespace: 'sniffer-panel',
-        version: '0.1.3',
+        version: pkg.version,
         author: 'sniffer-panel',
         description: '捕获页面 fetch/XHR 的 JSON 响应,内置查看面板;大响应体不受 DevTools 渲染限制',
         // 脚本图标:内联仓库内的 LOGO(public/logo/favicon-64.png,由 scripts/make-logo-assets.py 从 logo-master.png 缩放生成)

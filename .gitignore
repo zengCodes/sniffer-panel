@@ -18,9 +18,16 @@ dist-ssr
 dist/*
 !dist/sniffer-panel.user.js
 
+# 浏览器扩展构建产物(解包目录 + zip 包)同样不入库,本地 pnpm build 即得
+dist-extension/
+dist-extension.zip
+
 # 测试 fixture 体积太大(big ~3MB / huge ~10MB),用 scripts/gen-big-json.mjs 现生成
 public/api/big.json
 public/api/huge.json
+
+# ZCode 会话工作目录(计划文件等),不入库
+.zcode/
 
 # Editor directories and files
 .vscode/*

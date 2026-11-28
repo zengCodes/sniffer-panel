@@ -1,5 +1,19 @@
+<script lang="ts">
+import { ref } from 'vue';
+
+/** 模块级共享:所有递归实例复用同一个复制提示(仅根实例渲染) */
+const toast = ref('');
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function flashToast(text: string): void {
+  toast.value = text;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.value = ''), 1200);
+}
+</script>
+
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { copyText, downloadText, fmtBytes } from './utils';
 
 defineOptions({ name: 'JsonTree' });
@@ -64,6 +78,46 @@ function downloadLong(): void {
     downloadText(`${props.name || 'value'}.txt`, longStr.value, 'text/plain');
   }
 }
+
+/** 提示文本里值太长时截断展示 */
+function preview(s: string): string {
+  return s.length > 24 ? `${s.slice(0, 24)}…` : s;
+}
+
+/** 双击复制通用入口:写剪贴板并短暂提示结果 */
+async function copySnippet(text: string, label: string): Promise<void> {
+  const ok = await copyText(text);
+  flashToast(ok ? label : '复制失败');
+}
+
+function copyKey(k: string): void {
+  void copySnippet(k, `已复制属性名 ${preview(k)}`);
+}
+
+/** 叶子值原文:字符串不带引号,且取完整值(展示层可能已截断) */
+function copyLeafValue(): void {
+  const v = props.value;
+  const text = typeof v === 'string' ? v : String(v);
+  void copySnippet(text, `已复制值 ${preview(text)}`);
+}
+
+/** 复制当前子树的格式化 JSON */
+function copySubtree(): void {
+  let json: string;
+  try {
+    json = JSON.stringify(props.value, null, 2);
+  } catch {
+    flashToast('复制失败:不可序列化');
+    return;
+  }
+  void copySnippet(json, `已复制 JSON(${fmtBytes(json.length)})`);
+}
+
+/** 双击的第二连击不再翻转,避免双击复制属性时节点闪烁收起 */
+function toggle(e: MouseEvent): void {
+  if (e.detail > 1) return;
+  expanded.value = !expanded.value;
+}
 </script>
 
 <template>
@@ -71,7 +125,9 @@ function downloadLong(): void {
   <div v-if="isCollapsible">
     <div
       class="flex cursor-pointer items-center gap-1 rounded py-0.5 hover:bg-white/5"
-      @click="expanded = !expanded"
+      title="双击复制子树 JSON"
+      @click="toggle"
+      @dblclick="copySubtree"
     >
       <svg
         class="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform"
@@ -82,10 +138,16 @@ function downloadLong(): void {
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        @dblclick.stop
       >
         <path d="m9 18 6-6-6-6" />
       </svg>
-      <span v-if="name !== undefined" class="font-mono text-xs text-sky-300">{{ name }}</span>
+      <span
+        v-if="name !== undefined"
+        class="font-mono text-xs text-sky-300"
+        title="双击复制属性名"
+        @dblclick.stop="copyKey(name)"
+      >{{ name }}</span>
       <span class="font-mono text-xs text-zinc-500">{{ isArr ? '[' : '{' }}</span>
       <span class="font-mono text-[11px] text-zinc-600">{{ isArr ? `${count} items` : `${count} keys` }}</span>
       <span class="font-mono text-xs text-zinc-500">{{ isArr ? ']' : '}' }}</span>
@@ -106,8 +168,18 @@ function downloadLong(): void {
   </div>
 
   <!-- 叶子节点:原始值 -->
-  <div v-else class="flex min-w-0 items-baseline gap-1 rounded py-0.5 hover:bg-white/5">
-    <span v-if="name !== undefined" class="shrink-0 font-mono text-xs text-sky-300">{{ name }}:</span>
+  <div
+    v-else
+    class="flex min-w-0 items-baseline gap-1 rounded py-0.5 hover:bg-white/5"
+    title="双击复制值"
+    @dblclick="copyLeafValue"
+  >
+    <span
+      v-if="name !== undefined"
+      class="shrink-0 font-mono text-xs text-sky-300"
+      title="双击复制属性名"
+      @dblclick.stop="copyKey(name)"
+    >{{ name }}:</span>
 
     <template v-if="isStr">
       <span class="min-w-0 break-all font-mono text-xs text-emerald-400">"{{ truncStr }}"</span>
@@ -115,6 +187,7 @@ function downloadLong(): void {
         v-if="strOverflow"
         class="shrink-0 text-[11px] whitespace-nowrap text-blue-400 hover:underline"
         @click="longStr = props.value as string"
+        @dblclick.stop
       >
         展开全部({{ fmtBytes((props.value as string).length) }})
       </button>
@@ -143,5 +216,13 @@ function downloadLong(): void {
       </div>
       <pre class="sp-scroll flex-1 overflow-auto p-4 font-mono text-xs break-all whitespace-pre-wrap text-zinc-300">{{ longStr }}</pre>
     </div>
+  </div>
+
+  <!-- 双击复制结果提示(仅根实例渲染,所有实例共享状态) -->
+  <div
+    v-if="depth === 0 && toast"
+    class="pointer-events-none fixed bottom-8 left-1/2 z-[2147483647] -translate-x-1/2 rounded-lg bg-zinc-800 px-3 py-1.5 font-mono text-xs text-zinc-100 shadow-lg shadow-black/40 ring-1 ring-white/10"
+  >
+    {{ toast }}
   </div>
 </template>

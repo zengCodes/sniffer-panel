@@ -16,9 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 LOGO_DIR = ROOT / "public" / "logo"
 MASTER = LOGO_DIR / "logo-master.png"
 
-# (输出路径, 边长 px)。favicon 供脚本管理器 / GitHub 展示;src/assets 下的 64px 供面板内嵌(会被打成 base64)。
+# (输出路径, 边长 px)。favicon 供脚本管理器 / 扩展 manifest / GitHub 展示;src/assets 下的 64px 供面板内嵌(会被打成 base64)。
 OUTPUTS: list[tuple[Path, int]] = [
     (LOGO_DIR / "favicon-128.png", 128),
+    (LOGO_DIR / "favicon-48.png", 48),
     (LOGO_DIR / "favicon-64.png", 64),
     (LOGO_DIR / "favicon-32.png", 32),
     (LOGO_DIR / "favicon-16.png", 16),
