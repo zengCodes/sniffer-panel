@@ -13,10 +13,10 @@ export default defineConfig({
       userscript: {
         name: 'API Sniffer Panel',
         namespace: 'sniffer-panel',
-        version: '0.1.0',
+        version: '0.1.1',
         author: 'sniffer-panel',
         description: '捕获页面 fetch/XHR 的 JSON 响应,内置查看面板;大响应体不受 DevTools 渲染限制',
-        // 脚本图标:指向仓库内的 LOGO(public/logo/favicon-128.png,由 scripts/make-logo-assets.py 生成)
+        // 脚本图标:指向仓库内的 LOGO(public/logo/favicon-128.png,由 scripts/make-logo-assets.py 从 logo-master.png 缩放生成)
         icon: 'https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/public/logo/favicon-128.png',
         match: '*://*/*',
         'run-at': 'document-start',

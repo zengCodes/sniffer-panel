@@ -5,6 +5,8 @@ import { settings } from '../store/settings';
 import { db } from '../capture/db';
 import { maskRecordHeaders } from '../capture/sensitive';
 import { downloadText } from './utils';
+// 面板内嵌 LOGO(64px,构建时内联为 data URL,不依赖外链)
+import logoUrl from '../assets/logo-64.png';
 import RecordList from './RecordList.vue';
 import RecordDetail from './RecordDetail.vue';
 
@@ -89,17 +91,7 @@ async function clearRecords(): Promise<void> {
     :title="settings.capture ? '打开抓包面板' : '捕获已暂停,点击打开面板'"
     @click="openPanel"
   >
-    <svg
-      class="h-4 w-4 text-amber-400"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
+    <img :src="logoUrl" alt="" class="h-5 w-5 shrink-0" draggable="false" />
     <span class="text-sm font-medium">抓包</span>
     <span
       v-if="store.unread"
@@ -118,17 +110,7 @@ async function clearRecords(): Promise<void> {
     >
       <header class="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-zinc-900/60 px-4">
         <div class="flex shrink-0 items-center gap-2">
-          <svg
-            class="h-4 w-4 text-amber-400"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-          </svg>
+          <img :src="logoUrl" alt="" class="h-[18px] w-[18px] shrink-0" draggable="false" />
           <span class="text-sm font-semibold text-zinc-100">接口抓包</span>
           <span class="text-xs font-normal text-zinc-500">{{ filtered.length }} 条</span>
         </div>
