@@ -48,7 +48,7 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 
 > https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/dist/sniffer-panel.user.js
 
-安装后访问任意网页,右下角出现带坤哥 LOGO 的"抓包"按钮即生效。脚本带 `@updateURL`,之后改代码推到仓库,管理器会自动检查更新。
+安装后访问任意网页,右下角出现带 LOGO 的"抓包"按钮即生效。脚本带 `@updateURL`,之后改代码推到仓库,管理器会自动检查更新。
 
 ## 使用说明
 
