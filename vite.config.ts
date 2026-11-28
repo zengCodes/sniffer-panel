@@ -16,7 +16,8 @@ export default defineConfig({
         version: '0.1.0',
         author: 'sniffer-panel',
         description: '捕获页面 fetch/XHR 的 JSON 响应,内置查看面板;大响应体不受 DevTools 渲染限制',
-        icon: 'https://vuejs.org/logo.svg',
+        // 脚本图标:指向仓库内的 LOGO(public/logo/favicon-128.png,由 scripts/make-logo-assets.py 生成)
+        icon: 'https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/public/logo/favicon-128.png',
         match: '*://*/*',
         'run-at': 'document-start',
         grant: 'none',
