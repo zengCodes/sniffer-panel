@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue';
+import { logger } from '../debug';
 
 export interface SnifferSettings {
   /** 捕获开关:关闭后不记录新请求(不影响页面本身) */
@@ -21,6 +22,7 @@ function load(): SnifferSettings {
     if (!raw) return { ...DEFAULTS };
     return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<SnifferSettings>) };
   } catch {
+    logger.warn('settings', 'load-failed');
     return { ...DEFAULTS };
   }
 }

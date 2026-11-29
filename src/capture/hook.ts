@@ -4,6 +4,7 @@ import { addRecord, updateRecord, putOversizedBody } from '../store/records';
 import { settings } from '../store/settings';
 import { db } from './db';
 import { maskRecordHeaders } from './sensitive';
+import { logger } from '../debug';
 
 /** body 超过该阈值不进内存面板,只存 IndexedDB(详情按需读取) */
 const MAX_INLINE_BODY = 5 * 1024 * 1024;
@@ -62,6 +63,7 @@ function extractBody(type: 'xhr' | 'fetch', resp: {
  */
 export function startCapture(): void {
   const interceptor = AjaxInterceptor.getInstance();
+  logger.debug('capture', 'hook-start');
 
   interceptor.hook((request) => {
     // 捕获开关:关闭时完全不记录(仍返回 request,不干扰页面)
@@ -125,8 +127,16 @@ export function startCapture(): void {
           }
         }
         addRecord(record);
-      } catch {
-        /* 捕获逻辑异常不得影响页面 */
+        logger.debug('capture', 'response', {
+          method: record.method,
+          url: record.url,
+          status: record.status,
+          ms: record.duration,
+          size: record.size,
+        });
+      } catch (e) {
+        // 捕获逻辑异常不得影响页面,但要留痕:埋点关闭时 error 也会写入缓冲并打印
+        logger.error('capture', 'response-failed', { method: request.method, url: request.url }, e);
       }
     };
 
@@ -147,4 +157,5 @@ export function startCapture(): void {
   });
 
   interceptor.inject();
+  logger.debug('capture', 'hook-injected');
 }

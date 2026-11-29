@@ -39,3 +39,6 @@ public/api/huge.json
 *.njsproj
 *.sln
 *.sw?
+
+# 扩展发布 zip 改为带版本号命名(sniffer-panel-v<版本号>.zip),同样不入库
+sniffer-panel-v*.zip

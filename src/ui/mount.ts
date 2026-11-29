@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import { store } from '../store/records';
+import { logger } from '../debug';
 
 /**
  * 面板内需要阻止冒泡到页面的事件。
@@ -39,12 +40,17 @@ const MUTED_EVENTS = [
  * - host 零尺寸 + all:initial,内部元素以 fixed 定位到视口
  */
 export function mountPanel(css: string): void {
-  if (document.getElementById('sniffer-panel-host')) return;
+  logger.debug('ui', 'mount-start');
+  if (document.getElementById('sniffer-panel-host')) {
+    logger.warn('ui', 'already-mounted', { href: location.href });
+    return;
+  }
 
   const host = document.createElement('div');
   host.id = 'sniffer-panel-host';
   host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
   (document.documentElement || document.body).appendChild(host);
+  logger.debug('ui', 'host-appended');
 
   const root = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
@@ -63,4 +69,5 @@ export function mountPanel(css: string): void {
   });
 
   createApp(App).mount(app);
+  logger.debug('ui', 'vue-mounted');
 }

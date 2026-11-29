@@ -107,7 +107,8 @@ python scripts/make-logo-assets.py # 更换 LOGO 后重新缩放出各尺寸 fav
 
 ```
 src/
-├── main.ts              # 入口:先 hook 再挂面板
+├── main.ts              # 入口:先 hook 再挂面板(各自 try/catch,互不连累)
+├── debug.ts             # 调试埋点(localStorage 开关 + 环形缓冲 + JSON 导出)
 ├── types.ts             # CapturedRecord 等类型
 ├── capture/
 │   ├── hook.ts          # fetch/XHR 捕获逻辑(开关、持久化门控、掩码落库)
@@ -146,6 +147,28 @@ dist-extension.zip           # 扩展发布包(zip 根即 manifest.json)
 - 个别站点 CSP 严格或注入时序特殊,可能抓不全(`@grant none` 脚本的固有情况);
 - 页面上下文运行意味着页面可检测到脚本存在,详见上文"安全设计"第 7 条;
 - 扩展形态要求 Chromium 111+(Chrome / Edge 等);Firefox 的 MV3 MAIN world 需 128+,未验证,不在支持范围。
+
+## 故障排查
+
+### 开启脚本后,右下角没出现"抓包"按钮
+
+先分清装的是哪个版本——脚本管理器里的脚本名就是线索:
+
+- **`接口抓包面板`**:正式版,单文件离线可用;
+- **`server:接口抓包面板`**:`pnpm dev` 安装的**开发版**(vite-plugin-monkey 的 dev 模式约定前缀)。它的代码运行时从本地 dev server(`http://127.0.0.1:5277`)加载,**dev server 没启动时脚本必然加载失败**,而脚本管理器弹窗仍显示"当前页运行脚本 (1/1)"——这个计数只代表"匹配当前页且已启用",不代表已执行(脚本猫 issue [#1724](https://github.com/scriptscat/scriptcat/issues/1724) 即为此表现)。
+
+排查步骤:
+
+1. **F12 控制台**看有没有指向 `127.0.0.1:5277` 的 `net::ERR_CONNECTION_REFUSED`——有就是 dev server 没跑:`pnpm dev` 保持运行再刷新,或改装正式版;
+2. **内置埋点定位**:控制台执行 `localStorage.setItem('__debug_enabled__', '1')` 后刷新页面:
+   - 有 `[sniffer-panel] boot/start` 日志 → 脚本已执行,继续看卡在哪一步(`boot/capture-failed` / `boot/panel-mount-failed`);
+   - **一条日志都没有** → 脚本没被执行:检查脚本猫"设置 → 开发者模式"、浏览器"允许运行用户脚本"开关([#1271](https://github.com/scriptscat/scriptcat/issues/1271)),或改用正式版安装;
+3. **导出日志**:控制台执行 `__SNIFFER_PANEL_EXPORT_LOGS__()` 下载 JSON 文件。error 级别即使埋点关闭也会静默记录在内存环形缓冲里(300 条),导出即可拿到事后线索;
+4. 关闭埋点:`localStorage.removeItem('__debug_enabled__')`。
+
+### 开发版脚本反复弹安装 / 名字冲突
+
+`server:` 前缀是有意为之,让开发版与正式版在脚本管理器里并存互不覆盖;发布/日常使用请以正式版为准。
 
 ## License
 
