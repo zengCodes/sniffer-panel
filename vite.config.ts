@@ -29,11 +29,16 @@ export default defineConfig({
     monkey({
       entry: 'src/main.ts',
       userscript: {
-        name: '接口抓包面板',
+        // 标题即搜索入口:参考脚本猫高曝光脚本的"品牌词｜功能词(技术词)"结构,
+        // 覆盖用户最常搜的词——抓包 / 网络请求 / JSON / fetch / XHR / SSE
+        name: '⚡接口抓包面板｜网络请求监控·JSON查看器（fetch/XHR/SSE）',
         namespace: 'sniffer-panel',
         version: pkg.version,
         author: 'sniffer-panel',
-        description: '捕获页面 fetch/XHR 的 JSON 响应,内置查看面板;大响应体不受 DevTools 渲染限制',
+        // 描述即搜索结果摘要:关键词前置 + 【emoji】功能分块(脚本猫/GreasyFork 均按此字段索引),
+        // 与 userscript-description.md 的导语保持一致
+        description:
+          '网页抓包｜网络请求监控｜接口调试【⚡常驻面板】任意网页右下角一键打开,不用开 DevTools;【🔎全量捕获】自动记录页面所有 fetch / XHR 请求:请求头、参数、响应体,SSE 流式接口也能看;【🌳JSON 树】逐层展开、双击复制,几 MB 大响应也不卡;【📦一键导出】复制 / 下载 / 导出 JSON;【🔒纯本地】数据不上传,敏感头自动打码。适用于任意网站,装上即用。',
         // 脚本图标:内联仓库内的 LOGO(public/logo/favicon-64.png,由 scripts/make-logo-assets.py 从 logo-master.png 缩放生成)
         icon: iconDataUrl,
         match: '*://*/*',
@@ -41,6 +46,8 @@ export default defineConfig({
         grant: 'none',
         // 不在 iframe 中运行,避免每个 iframe 重复 hook / 挂载面板 / 写 IndexedDB
         noframes: true,
+        // 分类标签(脚本猫等脚本市场/管理器按此分类检索,会以 hashtag 形式展示),每个数组项输出一行 // @tag
+        tag: ['网络抓包', '抓包工具', '网络请求', '接口调试', 'JSON查看', '开发者工具', 'fetch', 'XHR'],
         license: 'MIT',
         // 仓库信息:面板"支持/主页"入口 + 脚本管理器自动更新地址(指向 GitHub Raw 的构建产物)
         homepageURL: 'https://github.com/zengCodes/sniffer-panel',

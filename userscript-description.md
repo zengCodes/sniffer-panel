@@ -1,98 +1,71 @@
-# API Sniffer Panel · 接口抓包面板 —— 脚本说明
+<!--
+图片存在本仓库 docs/screenshots/ 目录，这里用的是 jsDelivr CDN 地址。
+为什么不用 GitHub 原生地址：raw.githubusercontent.com 在国内经常解析不了，用户看不到图。
+如果哪天 jsDelivr 也打不开，换成镜像即可（实测可用）：
+https://ghfast.top/https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/docs/screenshots/01-request-list.png
+换图后 jsDelivr 有缓存延迟，可以加 ?v=2 这类参数强制刷新。
+-->
 
-> 这份是**通用脚本说明**,发布到用户脚本平台(脚本猫、GreasyFork 等)时直接粘贴到"脚本介绍/说明"里用,Markdown 原文即可。仓库主页:[GitHub](https://github.com/zengCodes/sniffer-panel)。
+# ⚡ 接口抓包面板｜网络请求监控·JSON查看器（fetch/XHR/SSE）
 
-## 一句话简介
+给任意网页右下角加一个"抓包"按钮:页面发的所有 fetch / XHR 请求随手可查,JSON 树随便展开,大响应不卡,一键导出——相当于一个常驻页面的迷你 Network 面板。**适用任意网站**,提供油猴脚本与浏览器扩展两种形态,纯本地运行、不上传任何数据。
 
-给任意网页右下角加一个"抓包"小按钮:页面发的所有 fetch / XHR 请求随手可查,JSON 树随便展开,大响应不卡,一键导出。相当于一个常驻页面的迷你 Network 面板。
+| 请求列表(404 染色 / 过滤 / 开关) | JSON 树(语法高亮 / 逐层展开) |
+| --- | --- |
+| ![请求列表](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/01-request-list.png) | ![JSON 树](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/02-json-tree.png) |
+| Headers 敏感头默认打码 | 1.91MB / 500 项分批渲染不卡 |
+| ![Headers 打码](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/03-headers-masked.png) | ![大响应](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/04-big-json-lazy.png) |
 
-## 这脚本是干嘛的
+## 什么时候用得上
 
-调接口的时候你是不是也这样:开 DevTools → Network → 筛选 → 展开一个几 MB 的响应……结果窗口一关记录全没了,大 JSON 一展开页面还卡成 PPT。
+**任意网站都能用**(装一次,全域生效)。典型场景:
 
-这个脚本把 Network 里最常用的那部分搬到了每个网页的右下角:
+- 调试网页接口:看请求参数、响应数据、状态码、耗时,不用开 DevTools;
+- 盯轮询、SSE 流式接口:边流边看,面板关着也持续累积记录;
+- 看某个网页"偷偷"请求了什么;
+- 抓接口数据留档:复制 / 下载 / 导出 JSON,敏感头自动打码。
 
-- 页面发出的**所有 fetch / XHR 请求**自动记下来(方法、状态码、耗时、请求/响应头、请求体、响应体);
-- 随时点右下角的"⚡ 抓包"按钮查看,不用开着 DevTools;
-- JSON 响应自动解析成**可折叠的树**,再大的文件也不卡(单层 300 项自动分批,超大响应按需加载);
-- SSE 这类**流式接口**也能边流边看;
-- 看完想留档?一键**复制 / 下载 / 导出全部 JSON**。
+只记录 fetch / XHR 请求;WebSocket、图片等资源不支持。
 
-典型场景:调试自家接口、盯轮询和 SSE、看某些网页到底在偷偷请求什么、抓自己写的页面数据做分析。
+## 功能
+
+- **全量捕获**:方法、状态码、耗时、请求/响应头、请求体、响应体;页面加载之前就注入,一个不漏;
+- **JSON 树**:逐层折叠展开、语法高亮,**双击节点值直接复制**;单层超 300 项自动分批渲染,几 MB 大响应也不卡页面;
+- **大响应友好**:超 5MB 不占内存、按需读取;Raw 视图只渲染前 200KB,完整内容一键下载;非 JSON 响应自动切到 Raw;
+- **筛选**:关键词(URL / 方法 / 状态码)+ 方法下拉 + 状态码区间(2xx / 3xx / 4xx / 5xx / 失败);
+- **一键导出**:复制响应体 / 下载文件 / 导出单条或全部记录(JSON);
+- **未读角标**:面板关着时,按钮上累计新请求数量。
 
 ## 怎么用
 
-1. 装好脚本后,任意网页**右下角**会出现"⚡ 抓包"浮动按钮(有新记录时带蓝色未读角标);
-2. 点按钮打开面板:左边是请求列表,右边是详情;
-3. 顶部可以按**关键词 / 请求方法 / 状态码区间**(2xx / 3xx / 4xx / 5xx / 失败)过滤;
-4. 点一条记录,详情分三个 Tab:
-   - **JSON 树**:可折叠展开,超长字符串点"展开全部"看完整内容;
-   - **Raw**:原始文本(超过 200KB 只渲染前面部分,其余下载);
-   - **Headers**:完整的请求/响应头,敏感头默认打码(下面细说);
-5. 详情页右上角有三个小按钮:**复制响应体**、**下载响应体文件**、**导出整条记录**;
-6. 按 `Esc` 关闭面板。
+1. 装好脚本(见下),打开任意网页,**右下角**出现「⚡ 抓包」按钮;
+2. 点按钮打开面板:左列请求列表,右侧详情,顶部按关键词 / 方法 / 状态码过滤;
+3. 详情三个 Tab:**JSON 树**(双击复制)、**Raw**(原始文本)、**Headers**(敏感头默认打码,点眼睛临时显形);
+4. 详情右上角:复制响应体 / 下载响应体 / 导出整条记录;`Esc` 关闭面板;
+5. 想刷新、重启浏览器后还能查:打开顶部「持久化」开关(存本机 IndexedDB,自动只留 7 天、最多 1000 条)。
 
-## 三个开关(建议了解一下)
+## 隐私,三句话说清
 
-面板顶部有「捕获」和「持久化」两个开关,详情页 Headers 视图里还有一个"显形"眼睛按钮:
+- 数据只存在你自己的浏览器里,不上传任何服务器、无统计埋点;
+- 持久化默认关闭(刷新即清);开启后数据写入本站 IndexedDB,敏感头(Authorization / Cookie / token / api-key)在存储与导出中始终打码;
+- 逛银行、邮箱等敏感网站建议关「捕获」开关。
 
-| 开关 | 默认 | 干嘛的 |
-| --- | --- | --- |
-| **捕获** | 开 | 关掉后不再记录新请求。逛银行、邮箱这类敏感网站时建议关掉 |
-| **持久化** | **关** | 开了以后响应体会存进浏览器的 IndexedDB(刷新、重启浏览器后还能看),自动只留 7 天、最多 1000 条,超了删最旧的。开着的时候面板顶部会一直挂一条黄色警示,提醒你数据在落盘 |
-| **显形**(眼睛) | 关 | Headers 视图里默认敏感头是打码的(`••••••••`),点眼睛临时看明文,只影响当前视图 |
+## 安装
 
-## 数据与隐私(认真说说)
+**油猴脚本**:先装 [脚本猫 ScriptCat](https://scriptcat.org/) / [Tampermonkey](https://www.tampermonkey.net/) / [Violentmonkey](https://violentmonkey.github.io/) 任一管理器,再点 [安装链接](https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/dist/sniffer-panel.user.js) 一键安装。
 
-抓包工具天然会碰到敏感数据,这个脚本的处理方式:
-
-- **全部数据只存在你自己的浏览器里**,不上传任何服务器,没有任何统计/上报;
-- **持久化默认关闭**——不开启的话,记录只存在内存里,刷新页面就没了;
-- **敏感请求头始终加密显示**:`Authorization`、`Cookie`、各种 token、api-key、secret 这类头,在落盘和导出的 JSON 里都是 `••••••••` 打码的,明文只在你当前浏览的内存里短暂存在;
-- **导出文件也一样**:导出的 JSON 里敏感头是打码的,放心存、放心发;
-- 脚本**不进 iframe**,不会在广告框之类的地方偷偷记录;
-- 面板内部的操作(按键、点击、复制)做了事件隔离,页面脚本监听不到。
-
-两句实话:
-
-1. 脚本需要运行在页面上下文里(hook fetch/XHR 必须这样),所以目标页面理论上能检测到脚本的存在——这是所有抓包类脚本的共性,不是这个脚本的锅;
-2. 如果开启了持久化,落盘数据存在"当前网站名下"的 IndexedDB 里,同网站的其他脚本理论上能读到(敏感头已打码)。所以:**只在可信环境开持久化**,平时保持默认关闭就好。
+**浏览器扩展**(Chrome / Edge,免装管理器):需要 Chromium 111+,构建与加载方式见仓库 README。
 
 ## 常见问题
 
-**Q:装完没看到右下角按钮?**
-先刷新一下页面。脚本要在页面加载最早期注入,刷新后还没有的话,检查脚本管理器里脚本是否启用、该页面是否被排除。
+**右下角没出现按钮?** 先刷新页面;仍没有就检查脚本管理器里脚本是否启用、页面是否被排除。可开内置调试日志定位:控制台执行 `localStorage.setItem('__debug_enabled__', '1')` 后刷新生效,`__SNIFFER_PANEL_EXPORT_LOGS__()` 导出日志。
 
-**Q:为什么有的请求抓不到?**
-三种常见情况:① 不是 fetch/XHR 发出的(比如图片、WebSocket,不支持);② 页面 CSP 特别严格导致脚本没注入成功;③ 你把「捕获」开关关了。
+**有的请求抓不到?** 只捕获 fetch / XHR;页面 CSP 特别严格时可能注入失败;确认「捕获」开关开着。
 
-**Q:打码的头能看明文吗?**
-能,点详情页的眼睛按钮。但导出/落盘永远是打码的,这是故意的。
+**会拖慢页面吗?** 正常无感:超大响应不进内存、列表只保留最近 300 条、JSON 分批渲染,极端情况自动降级。
 
-**Q:会拖慢页面吗?**
-正常页面无感。脚本做了很多防御:响应体超过 5MB 不进内存、流式内容 1MB 封顶、列表只保留最近 300 条、JSON 树分批渲染。遇到极端情况也只是自动降级,不会卡死页面。
-
-**Q:和 DevTools 的 Network 什么关系?**
-没有关系,独立捕获。而且互补:它常驻、可筛选、大 JSON 不卡、能导出;DevTools 更全(时间线、发起调用栈)。两个一起用很爽。
+**和 DevTools 的 Network 什么关系?** 独立捕获、互为补充:本面板常驻、可筛选、大 JSON 不卡、能导出;DevTools 更全(时间线、调用栈)。
 
 ## 兼容性
 
-- 浏览器:Chrome / Edge / Firefox 等现代浏览器(需要支持 ES2020+);
-- 脚本管理器:脚本猫 ScriptCat、Tampermonkey、Violentmonkey;
-- 权限:无 `GM_*` 特权 API(`@grant none`),只在页面上下文工作。
-
-## 更新日志
-
-### v0.1.0
-
-- 首个版本;
-- fetch / XHR 全量捕获,JSON 树 / Raw / Headers 三视图;
-- 大响应按需加载、流式响应支持;
-- 关键词 / 方法 / 状态码筛选,复制 / 下载 / 导出;
-- 安全设计:持久化默认关闭、敏感头掩码、捕获开关、@noframes、面板事件隔离。
-
-## 相关链接
-
-- 仓库 / 源码:<https://github.com/zengCodes/sniffer-panel>
-- 问题反馈:<https://github.com/zengCodes/sniffer-panel/issues>
-- 安装地址:<https://raw.githubusercontent.com/zengCodes/sniffer-panel/main/dist/sniffer-panel.user.js>
+Chrome / Edge / Firefox 等现代浏览器;脚本猫 ScriptCat、Tampermonkey、Violentmonkey;无 `GM_*` 特权 API(`@grant none`),只在页面上下文工作。

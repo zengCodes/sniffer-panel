@@ -14,6 +14,14 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 
 这个脚本就是把 Network 里最常用的那部分,常驻到每个页面右下角,随点随看。
 
+## 预览
+
+| 请求列表(404 染色 / 过滤 / 开关) | JSON 树(语法高亮 / 逐层展开) |
+| --- | --- |
+| ![请求列表](./docs/screenshots/01-request-list.png) | ![JSON 树](./docs/screenshots/02-json-tree.png) |
+| Headers 敏感头默认打码 | 1.91MB / 500 项分批渲染不卡 |
+| ![Headers 打码](./docs/screenshots/03-headers-masked.png) | ![大响应](./docs/screenshots/04-big-json-lazy.png) |
+
 ## 功能一览
 
 - **全量捕获**:页面所有 fetch / XHR 请求(方法、状态码、耗时、请求/响应头、请求体、响应体),`@run-at document-start` 注入,页面脚本之前就位;
@@ -130,7 +138,7 @@ extension/
 vite.config.extension.ts # 扩展构建配置(与油猴共用 src/main.ts 入口,lib mode 输出 IIFE)
 scripts/
 ├── make-logo-assets.py  # LOGO 缩放出各尺寸 favicon(含扩展图标 48px)
-└── pack-extension.mjs   # 把 dist-extension/ 打成商店发布格式 zip(根目录即 manifest.json)
+└── pack-extension.mjs   # 把 dist-extension/ 打成商店发布格式 zip(根目录即 manifest.json),并幂等补 git 版本 tag v<package.json 版本号>(产物已提交才打)
 ```
 
 两种形态的产物:
