@@ -30,9 +30,39 @@ const MUTED_EVENTS = [
   'dblclick',
   'touchstart',
   'touchend',
+  // 指针事件:浮动按钮拖动基于 pointerdown/move/up,同样不外泄给页面
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
   'focusin',
   'focusout',
 ] as const;
+
+/**
+ * 在指定文档里建一个 Shadow DOM 宿主,返回 Vue 应用的挂载点(已注入样式与事件隔离)。
+ * 页面内面板传主文档;弹出窗口形态传 window.open 出来的文档,样式隔离方式完全一致。
+ * @param hostStyle 宿主的定位样式;宿主统一 all:initial,内部元素自行定位
+ */
+export function attachShadowPanel(doc: Document, css: string, hostId: string, hostStyle: string): HTMLElement {
+  const host = doc.createElement('div');
+  host.id = hostId;
+  host.style.cssText = `all:initial;z-index:2147483647;${hostStyle}`;
+  (doc.documentElement || doc.body).appendChild(host);
+
+  const root = host.attachShadow({ mode: 'open' });
+  const style = doc.createElement('style');
+  style.textContent = css;
+  const app = doc.createElement('div');
+  root.appendChild(style);
+  root.appendChild(app);
+
+  // 事件隔离:面板内事件截停在 host,不再冒泡到页面
+  for (const type of MUTED_EVENTS) {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  return app;
+}
 
 /**
  * 将面板挂载到 Shadow DOM,与页面样式完全隔离:
@@ -46,25 +76,16 @@ export function mountPanel(css: string): void {
     return;
   }
 
-  const host = document.createElement('div');
-  host.id = 'sniffer-panel-host';
-  host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
-  (document.documentElement || document.body).appendChild(host);
+  const app = attachShadowPanel(
+    document,
+    css,
+    'sniffer-panel-host',
+    'position:fixed;top:0;left:0;width:0;height:0;',
+  );
   logger.debug('ui', 'host-appended');
 
-  const root = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('style');
-  style.textContent = css;
-  const app = document.createElement('div');
-  root.appendChild(style);
-  root.appendChild(app);
-
-  // 事件隔离:面板内事件截停在 host,不再冒泡到页面
-  for (const type of MUTED_EVENTS) {
-    host.addEventListener(type, (e) => e.stopPropagation());
-  }
   // Escape 关闭:面板内按键已被上面的隔离截停在 host,需在这里处理
-  host.addEventListener('keydown', (e) => {
+  app.addEventListener('keydown', (e) => {
     if ((e as KeyboardEvent).key === 'Escape') store.open = false;
   });
 

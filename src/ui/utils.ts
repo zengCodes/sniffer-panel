@@ -17,28 +17,29 @@ export function relTime(ts: number): string {
   return new Date(ts).toLocaleTimeString();
 }
 
+/** 方法 / 状态码徽标配色走主题语义色,深浅模式自动切换对比度 */
 export function methodClass(m: string): string {
   switch (m) {
     case 'GET':
-      return 'bg-emerald-500/15 text-emerald-400';
+      return 'bg-sp-ok/15 text-sp-ok';
     case 'POST':
-      return 'bg-sky-500/15 text-sky-400';
+      return 'bg-sp-info/15 text-sp-info';
     case 'PUT':
     case 'PATCH':
-      return 'bg-amber-500/15 text-amber-400';
+      return 'bg-sp-warn/15 text-sp-warn';
     case 'DELETE':
-      return 'bg-rose-500/15 text-rose-400';
+      return 'bg-sp-err/15 text-sp-err';
     default:
-      return 'bg-zinc-500/15 text-zinc-400';
+      return 'bg-sp-ghost/15 text-sp-muted';
   }
 }
 
 export function statusClass(s: number): string {
-  if (s >= 200 && s < 300) return 'bg-emerald-500/15 text-emerald-400';
-  if (s >= 300 && s < 400) return 'bg-sky-500/15 text-sky-400';
-  if (s >= 400 && s < 500) return 'bg-amber-500/15 text-amber-400';
-  if (s >= 500) return 'bg-rose-500/15 text-rose-400';
-  return 'bg-zinc-500/15 text-zinc-400';
+  if (s >= 200 && s < 300) return 'bg-sp-ok/15 text-sp-ok';
+  if (s >= 300 && s < 400) return 'bg-sp-info/15 text-sp-info';
+  if (s >= 400 && s < 500) return 'bg-sp-warn/15 text-sp-warn';
+  if (s >= 500) return 'bg-sp-err/15 text-sp-err';
+  return 'bg-sp-ghost/15 text-sp-muted';
 }
 
 /** 只取路径部分展示,完整 URL 放 title */
@@ -69,18 +70,28 @@ export function downloadText(name: string, text: string, mime = 'application/jso
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 
+/**
+ * 面板当前所在的"焦点窗口":页面内为 null(用当前 window);面板弹出到独立窗口后,
+ * 复制等操作在弹出窗口内触发,剪贴板 / execCommand 都要求焦点文档,必须用该窗口的对象。
+ */
+let activeView: Window | null = null;
+export function setActiveView(view: Window | null): void {
+  activeView = view;
+}
+
 export async function copyText(text: string): Promise<boolean> {
+  const view = activeView ?? window;
   try {
-    await navigator.clipboard.writeText(text);
+    await view.navigator.clipboard.writeText(text);
     return true;
   } catch {
     try {
-      const ta = document.createElement('textarea');
+      const ta = view.document.createElement('textarea');
       ta.value = text;
       ta.style.cssText = 'position:fixed;opacity:0;';
-      document.body.appendChild(ta);
+      view.document.body.appendChild(ta);
       ta.select();
-      const ok = document.execCommand('copy');
+      const ok = view.document.execCommand('copy');
       ta.remove();
       return ok;
     } catch {
