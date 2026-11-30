@@ -6,8 +6,6 @@ https://ghfast.top/https://raw.githubusercontent.com/zengCodes/sniffer-panel/mai
 换图后 jsDelivr 有缓存延迟，可以加 ?v=2 这类参数强制刷新。
 -->
 
-# ⚡ 接口抓包面板｜网络请求监控·JSON查看器（fetch/XHR/SSE）
-
 给任意网页右下角加一个"抓包"按钮:页面发的所有 fetch / XHR 请求随手可查,JSON 树随便展开,大响应不卡,一键导出——相当于一个常驻页面的迷你 Network 面板。**适用任意网站**,提供油猴脚本与浏览器扩展两种形态,纯本地运行、不上传任何数据。
 
 | 请求列表(404 染色 / 过滤 / 开关) | JSON 树(语法高亮 / 逐层展开) |
