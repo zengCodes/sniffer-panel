@@ -1,6 +1,7 @@
-import { createApp, h, reactive } from 'vue';
+import { createApp, h, reactive, watch } from 'vue';
 import { logger } from '../debug';
 import { store } from '../store/records';
+import { resolvedMode } from '../store/settings';
 import { setActiveView } from './utils';
 import { attachShadowPanel } from './mount';
 import Panel from './Panel.vue';
@@ -22,6 +23,16 @@ export const popout = reactive({
 const WINDOW_NAME = 'sniffer-panel-popout';
 const WINDOW_FEATURES = 'popup,width=960,height=720';
 const HOST_ID = 'sniffer-panel-popout-host';
+
+/** 独立窗口 html 的底色:面板铺满窗口后基本被盖住,这里只负责首帧与面板缩放时不露白/露黑。须与 main.css 的 --sp-bg 保持一致 */
+function docBg(mode: 'dark' | 'light'): string {
+  return mode === 'light' ? '#ffffff' : '#09090b';
+}
+
+// 切换主题时同步独立窗口底色(面板本体由 Shadow DOM 内的主题变量驱动,无需处理)
+watch(resolvedMode, (mode) => {
+  if (popWin && !popWin.closed) popWin.document.documentElement.style.background = docBg(mode);
+});
 
 let popWin: Window | null = null;
 let popApp: ReturnType<typeof createApp> | null = null;
@@ -70,7 +81,7 @@ export function openPopout(): boolean {
     // 同名窗口可能是之前残留的(页面刷新前的旧窗口):显式导航到空白页,拿到干净的文档
     doc = win.document;
     doc.title = '接口抓包面板';
-    doc.documentElement.style.cssText = 'height:100%;background:#09090b;';
+    doc.documentElement.style.cssText = `height:100%;background:${docBg(resolvedMode.value)};`;
     doc.body.style.cssText = 'margin:0;height:100%;overflow:hidden;';
     const icon = doc.createElement('link');
     icon.rel = 'icon';

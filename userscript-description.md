@@ -13,6 +13,8 @@ https://ghfast.top/https://raw.githubusercontent.com/zengCodes/sniffer-panel/mai
 | ![请求列表](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/01-request-list.png) | ![JSON 树](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/02-json-tree.png) |
 | Headers 敏感头默认打码 | 1.91MB / 500 项分批渲染不卡 |
 | ![Headers 打码](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/03-headers-masked.png) | ![大响应](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/04-big-json-lazy.png) |
+| 浅色主题 + 强调色可换 | 主题菜单:深色 / 浅色 / 跟随系统 |
+| ![浅色主题](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/05-theme-light.png) | ![主题菜单](https://testingcf.jsdelivr.net/gh/zengCodes/sniffer-panel@main/docs/screenshots/06-theme-menu.png) |
 
 ## 什么时候用得上
 
@@ -34,6 +36,7 @@ https://ghfast.top/https://raw.githubusercontent.com/zengCodes/sniffer-panel/mai
 - **一键导出**:复制响应体 / 下载文件 / 导出单条或全部记录(JSON);
 - **按钮可拖动**:右下角按钮按住拖到任意位置,位置自动记住,右键复位;拖动不会误触打开面板;
 - **弹出为独立窗口**:面板一键弹出成独立窗口,可拖到其他屏幕与页面并排对照,数据实时同步,再点一下收回页面内;
+- **主题切换**:深色 / 浅色 / 跟随系统三种外观,强调色蓝 / 紫 / 青 / 橙四选一,浅色网页上也能看清;
 - **未读角标**:面板关着时,按钮上累计新请求数量。
 
 ## 怎么用
@@ -43,7 +46,8 @@ https://ghfast.top/https://raw.githubusercontent.com/zengCodes/sniffer-panel/mai
 3. 详情三个 Tab:**JSON 树**(双击复制)、**Raw**(原始文本)、**Headers**(敏感头默认打码,点眼睛临时显形);
 4. 详情右上角:复制响应体 / 下载响应体 / 导出整条记录;`Esc` 关闭面板;
 5. 想把面板放到副屏、或和页面并排对照:点面板标题栏的**弹出为独立窗口**图标,窗口可拖到任意屏幕,数据与页面实时同步;点窗口里的「收回页面内显示」即可收回;
-6. 想刷新、重启浏览器后还能查:打开顶部「持久化」开关(存本机 IndexedDB,自动只留 7 天、最多 1000 条)。
+6. 想刷新、重启浏览器后还能查:打开顶部「持久化」开关(存本机 IndexedDB,自动只留 7 天、最多 1000 条);
+7. 想换成浅色或换个颜色:点标题栏的**主题**(调色板图标),外观选深色 / 浅色 / 跟随系统,再点一个强调色即可。
 
 ## 隐私,三句话说清
 

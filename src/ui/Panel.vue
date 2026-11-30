@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { store, clearAll, getOversizedBody } from '../store/records';
-import { settings } from '../store/settings';
+import { settings, themeAttrs } from '../store/settings';
 import { db } from '../capture/db';
 import { maskRecordHeaders } from '../capture/sensitive';
 import { downloadText } from './utils';
@@ -9,6 +9,7 @@ import { downloadText } from './utils';
 import logoUrl from '../assets/logo-64.png';
 import RecordList from './RecordList.vue';
 import RecordDetail from './RecordDetail.vue';
+import ThemeMenu from './ThemeMenu.vue';
 
 /**
  * 面板主体(标题栏 + 列表 + 详情),两种宿主共用:
@@ -101,25 +102,26 @@ async function clearRecords(): Promise<void> {
 
 <template>
   <div
-    class="sp-root flex flex-col bg-zinc-950 font-sans text-zinc-200"
+    v-bind="themeAttrs"
+    class="sp-root flex flex-col bg-sp-bg font-sans text-sp-fg"
     :class="
       popout
         ? 'h-full w-full'
-        : 'fixed inset-y-0 right-0 z-[2147483647] w-[840px] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-white/10'
+        : 'fixed inset-y-0 right-0 z-[2147483647] w-[840px] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-sp-border'
     "
   >
-    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-zinc-900/60 px-4">
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-sp-border bg-sp-elev/60 px-4">
       <div class="flex shrink-0 items-center gap-2">
         <img :src="logoUrl" alt="" class="h-[18px] w-[18px] shrink-0" draggable="false" />
-        <span class="text-sm font-semibold text-zinc-100">接口抓包</span>
-        <span class="text-xs font-normal text-zinc-500">{{ filtered.length }} 条</span>
+        <span class="text-sm font-semibold text-sp-fg">接口抓包</span>
+        <span class="text-xs font-normal text-sp-faint">{{ filtered.length }} 条</span>
       </div>
 
       <div
-        class="ml-2 flex h-8 min-w-0 max-w-md flex-1 items-center gap-2 rounded-md bg-zinc-800/80 pr-3 pl-2.5 ring-1 ring-white/10 transition-colors focus-within:ring-blue-500/60"
+        class="ml-2 flex h-8 min-w-0 max-w-md flex-1 items-center gap-2 rounded-md bg-sp-input/80 pr-3 pl-2.5 ring-1 ring-sp-border transition-colors focus-within:ring-sp-accent/60"
       >
         <svg
-          class="h-3.5 w-3.5 shrink-0 text-zinc-500"
+          class="h-3.5 w-3.5 shrink-0 text-sp-faint"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -133,15 +135,15 @@ async function clearRecords(): Promise<void> {
         <input
           v-model="store.filter"
           placeholder="过滤 URL / 方法 / 状态码…"
-          class="min-w-0 flex-1 bg-transparent text-xs text-zinc-200 outline-none placeholder:text-zinc-500"
+          class="min-w-0 flex-1 bg-transparent text-xs text-sp-fg outline-none placeholder:text-sp-faint"
         />
       </div>
 
       <select
         v-model="store.methodFilter"
         title="按请求方法筛选"
-        class="h-7 shrink-0 cursor-pointer rounded-md bg-zinc-800/80 text-xs text-zinc-300 ring-1 ring-white/10 outline-none focus:ring-blue-500/60"
-        :class="store.methodFilter ? 'text-blue-300 ring-blue-500/60' : ''"
+        class="h-7 shrink-0 cursor-pointer rounded-md bg-sp-input/80 text-xs text-sp-body ring-1 ring-sp-border outline-none focus:ring-sp-accent/60"
+        :class="store.methodFilter ? 'text-sp-accent-fg ring-sp-accent/60' : ''"
       >
         <option value="">全部方法</option>
         <option v-for="m in methodOptions" :key="m" :value="m">{{ m }}</option>
@@ -149,8 +151,8 @@ async function clearRecords(): Promise<void> {
       <select
         v-model="store.statusFilter"
         title="按状态码筛选"
-        class="h-7 shrink-0 cursor-pointer rounded-md bg-zinc-800/80 text-xs text-zinc-300 ring-1 ring-white/10 outline-none focus:ring-blue-500/60"
-        :class="store.statusFilter ? 'text-blue-300 ring-blue-500/60' : ''"
+        class="h-7 shrink-0 cursor-pointer rounded-md bg-sp-input/80 text-xs text-sp-body ring-1 ring-sp-border outline-none focus:ring-sp-accent/60"
+        :class="store.statusFilter ? 'text-sp-accent-fg ring-sp-accent/60' : ''"
       >
         <option value="">全部状态</option>
         <option value="2xx">2xx 成功</option>
@@ -164,29 +166,30 @@ async function clearRecords(): Promise<void> {
       <button
         :title="settings.capture ? '捕获已开启,点击暂停记录新请求' : '捕获已暂停,点击恢复记录'"
         class="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs ring-1 transition-colors"
-        :class="settings.capture ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40' : 'bg-zinc-800/80 text-zinc-500 ring-white/10'"
+        :class="settings.capture ? 'bg-sp-ok/15 text-sp-ok ring-sp-ok/40' : 'bg-sp-input/80 text-sp-faint ring-sp-border'"
         @click="settings.capture = !settings.capture"
       >
-        <span class="h-1.5 w-1.5 rounded-full" :class="settings.capture ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
+        <span class="h-1.5 w-1.5 rounded-full" :class="settings.capture ? 'bg-sp-ok' : 'bg-sp-faint'"></span>
         捕获
       </button>
       <!-- 持久化开关:默认关闭,开启时响应体明文写入本源 IndexedDB -->
       <button
         :title="settings.persist ? '持久化已开启:响应体明文写入本源 IndexedDB(页面脚本可读),点击关闭' : '持久化已关闭(推荐);开启后响应体明文写入本源 IndexedDB,供跨会话查看/导出'"
         class="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs ring-1 transition-colors"
-        :class="settings.persist ? 'bg-amber-500/15 text-amber-300 ring-amber-500/40' : 'bg-zinc-800/80 text-zinc-500 ring-white/10'"
+        :class="settings.persist ? 'bg-sp-warn/15 text-sp-warn ring-sp-warn/40' : 'bg-sp-input/80 text-sp-faint ring-sp-border'"
         @click="settings.persist = !settings.persist"
       >
-        <span class="h-1.5 w-1.5 rounded-full" :class="settings.persist ? 'bg-amber-400' : 'bg-zinc-500'"></span>
+        <span class="h-1.5 w-1.5 rounded-full" :class="settings.persist ? 'bg-sp-warn' : 'bg-sp-faint'"></span>
         持久化
       </button>
 
       <div class="ml-auto flex shrink-0 items-center gap-1">
+        <ThemeMenu />
         <!-- 弹出 / 收回:面板在"页面内抽屉"与"独立窗口"之间切换 -->
         <button
           v-if="popout"
           title="收回页面内显示"
-          class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg"
           @click="emit('dock')"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -197,7 +200,7 @@ async function clearRecords(): Promise<void> {
         <button
           v-else
           title="弹出为独立窗口:可拖到其他屏幕,与页面实时同步"
-          class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg"
           @click="emit('popout')"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -209,7 +212,7 @@ async function clearRecords(): Promise<void> {
         <button
           title="导出全部记录(JSON)"
           :disabled="!store.records.length"
-          class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:opacity-30 disabled:hover:bg-transparent"
           @click="exportAll"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -221,7 +224,7 @@ async function clearRecords(): Promise<void> {
         <button
           title="清空记录"
           :disabled="!store.records.length"
-          class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:opacity-30 disabled:hover:bg-transparent"
           @click="clearRecords"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -232,7 +235,7 @@ async function clearRecords(): Promise<void> {
         </button>
         <button
           :title="popout ? '关闭窗口(Esc)' : '关闭(Esc)'"
-          class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg"
           @click="onClose"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -246,7 +249,7 @@ async function clearRecords(): Promise<void> {
     <!-- 持久化警示条:开启期间常驻 -->
     <div
       v-if="settings.persist"
-      class="flex h-8 shrink-0 items-center gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 text-[11px] text-amber-300"
+      class="flex h-8 shrink-0 items-center gap-2 border-b border-sp-warn/20 bg-sp-warn/10 px-4 text-[11px] text-sp-warn"
     >
       <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
@@ -257,7 +260,7 @@ async function clearRecords(): Promise<void> {
     </div>
 
     <div class="flex min-h-0 flex-1">
-      <RecordList :records="filtered" :total="store.records.length" class="w-[320px] shrink-0 border-r border-white/10" />
+      <RecordList :records="filtered" :total="store.records.length" class="w-[320px] shrink-0 border-r border-sp-border" />
       <!-- RecordDetail 是 v-if/v-else 多根组件,class 无法透传,宽度由这层包装提供 -->
       <div class="min-w-0 flex-1">
         <RecordDetail />

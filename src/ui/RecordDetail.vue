@@ -149,13 +149,13 @@ function downloadRecord(): void {
 <template>
   <div v-if="record" class="flex h-full min-h-0 flex-col">
     <!-- 详情顶栏 -->
-    <div class="flex h-10 shrink-0 items-center gap-3 border-b border-white/10 px-4">
-      <div class="flex shrink-0 gap-0.5 rounded-md bg-zinc-800/60 p-0.5 ring-1 ring-white/10">
+    <div class="flex h-10 shrink-0 items-center gap-3 border-b border-sp-border px-4">
+      <div class="flex shrink-0 gap-0.5 rounded-md bg-sp-input/60 p-0.5 ring-1 ring-sp-border">
         <button
           v-for="t in TABS"
           :key="t"
           class="rounded px-2.5 py-1 text-xs whitespace-nowrap transition-colors"
-          :class="tab === t ? 'bg-zinc-600/60 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'"
+          :class="tab === t ? 'bg-sp-active/60 text-sp-fg' : 'text-sp-muted hover:text-sp-fg'"
           @click="tab = t"
         >
           {{ t === 'JSON' ? 'JSON 树' : t }}
@@ -167,7 +167,7 @@ function downloadRecord(): void {
         v-if="tab === 'Headers'"
         :title="settings.showSecrets ? '隐藏敏感头(仅当前视图生效)' : '显示敏感头明文(仅当前视图,数据来自内存,未落库)'"
         class="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
-        :class="settings.showSecrets ? 'text-amber-300 hover:bg-white/10' : 'text-zinc-400 hover:bg-white/10 hover:text-zinc-100'"
+        :class="settings.showSecrets ? 'text-sp-warn hover:bg-sp-hover' : 'text-sp-muted hover:bg-sp-hover hover:text-sp-fg'"
         @click="settings.showSecrets = !settings.showSecrets"
       >
         <svg v-if="settings.showSecrets" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -182,7 +182,7 @@ function downloadRecord(): void {
         </svg>
       </button>
 
-      <span class="ml-auto min-w-0 truncate font-mono text-[11px] text-zinc-500" :title="record.contentType">
+      <span class="ml-auto min-w-0 truncate font-mono text-[11px] text-sp-faint" :title="record.contentType">
         {{ sizeLabel }} · {{ record.contentType || '(无 content-type)' }}
       </span>
 
@@ -190,7 +190,7 @@ function downloadRecord(): void {
         <button
           :title="!fullBody ? '响应体为空,无可复制内容' : copied ? '已复制' : '复制响应体'"
           class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-          :class="copied ? 'text-emerald-400' : 'text-zinc-400 enabled:hover:bg-white/10 enabled:hover:text-zinc-100'"
+          :class="copied ? 'text-sp-ok' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
           :disabled="!fullBody"
           @click="copyBody"
         >
@@ -202,7 +202,7 @@ function downloadRecord(): void {
         </button>
         <button
           :title="!fullBody ? '响应体为空,无可下载内容;需要完整信息请用右侧「导出整条记录」' : '下载响应体文件'"
-          class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-white/10 enabled:hover:text-zinc-100"
+          class="flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-sp-hover enabled:hover:text-sp-fg"
           :disabled="!fullBody"
           @click="downloadBody"
         >
@@ -214,7 +214,7 @@ function downloadRecord(): void {
         </button>
         <button
           title="导出整条记录"
-          class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          class="flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg"
           @click="downloadRecord"
         >
           <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -229,49 +229,49 @@ function downloadRecord(): void {
     <div class="sp-scroll min-h-0 flex-1 overflow-auto p-4">
       <!-- JSON 树 -->
       <template v-if="tab === 'JSON'">
-        <div v-if="loadingBody" class="py-8 text-center text-xs text-zinc-500">正在从 IndexedDB 读取完整响应体…</div>
+        <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
         <div v-else-if="parsed?.ok" class="min-w-0">
-          <div v-if="parsed.large" class="mb-3 rounded-lg bg-sky-500/10 px-3 py-2 font-mono text-[11px] text-sky-300 ring-1 ring-sky-500/30">
+          <div v-if="parsed.large" class="mb-3 rounded-lg bg-sp-info/10 px-3 py-2 font-mono text-[11px] text-sp-info ring-1 ring-sp-info/30">
             超大响应体已手动解析:{{ sizeLabel }} · 耗时 {{ parseMs }}ms(树已分批渲染,单层最多 300 项)
           </div>
           <JsonTree :value="parsed.data" :depth="0" />
         </div>
-        <div v-else class="rounded-lg bg-zinc-900 p-4 ring-1 ring-white/10">
-          <p class="text-xs text-amber-400">{{ parsed?.error || '响应体为空' }}</p>
-          <p v-if="parsed?.nonJson" class="mt-1 text-[11px] text-zinc-500">已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容</p>
+        <div v-else class="rounded-lg bg-sp-elev p-4 ring-1 ring-sp-border">
+          <p class="text-xs text-sp-warn">{{ parsed?.error || '响应体为空' }}</p>
+          <p v-if="parsed?.nonJson" class="mt-1 text-[11px] text-sp-faint">已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容</p>
           <template v-else>
-            <p v-if="parsed?.large" class="mt-1 text-[11px] text-zinc-500">
+            <p v-if="parsed?.large" class="mt-1 text-[11px] text-sp-faint">
               树组件已做分批渲染,可直接解析查看;超过 {{ fmtBytes(HARD_WARN_LIMIT) }} 时解析内存占用较大{{ fullBody.length > HARD_WARN_LIMIT ? `(当前 ${sizeLabel},建议下载文件)` : '' }}
             </p>
-            <p v-else class="mt-1 text-[11px] text-zinc-500">该响应不是合法 JSON,可切换到 Raw / Headers 查看</p>
+            <p v-else class="mt-1 text-[11px] text-sp-faint">该响应不是合法 JSON,可切换到 Raw / Headers 查看</p>
           </template>
           <button
             v-if="parsed?.nonJson"
-            class="mt-3 rounded-md bg-sky-600/80 px-3 py-1.5 text-xs text-white transition-colors hover:bg-sky-500"
+            class="mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90"
             @click="tab = 'Raw'"
           >
             切换到 Raw 查看
           </button>
           <button
             v-else-if="parsed?.large && fullBody && !forceParsing"
-            class="mt-3 rounded-md bg-sky-600/80 px-3 py-1.5 text-xs text-white transition-colors hover:bg-sky-500"
+            class="mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90"
             @click="parseLarge"
           >
             解析 JSON 树({{ sizeLabel }}{{ fullBody.length > HARD_WARN_LIMIT ? ',较慢' : '' }})
           </button>
-          <div v-else-if="forceParsing" class="mt-3 text-xs text-zinc-400">解析中,{{ sizeLabel }} 体量约需几百毫秒…</div>
+          <div v-else-if="forceParsing" class="mt-3 text-xs text-sp-muted">解析中,{{ sizeLabel }} 体量约需几百毫秒…</div>
         </div>
       </template>
 
       <!-- Raw -->
       <template v-else-if="tab === 'Raw'">
-        <div v-if="loadingBody" class="py-8 text-center text-xs text-zinc-500">正在从 IndexedDB 读取完整响应体…</div>
+        <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
         <template v-else>
-          <div v-if="rawTruncated" class="mb-3 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2 ring-1 ring-amber-500/30">
-            <span class="text-[11px] text-amber-400">仅渲染前 200KB(共 {{ sizeLabel }}),完整内容请下载文件</span>
-            <button class="text-[11px] text-amber-300 underline hover:text-amber-200" @click="downloadBody">下载完整文件</button>
+          <div v-if="rawTruncated" class="mb-3 flex items-center justify-between rounded-lg bg-sp-warn/10 px-3 py-2 ring-1 ring-sp-warn/30">
+            <span class="text-[11px] text-sp-warn">仅渲染前 200KB(共 {{ sizeLabel }}),完整内容请下载文件</span>
+            <button class="text-[11px] text-sp-warn underline hover:text-sp-warn" @click="downloadBody">下载完整文件</button>
           </div>
-          <pre class="sp-scroll font-mono text-xs break-all whitespace-pre-wrap text-zinc-300">{{ rawText || '(空响应体)' }}</pre>
+          <pre class="sp-scroll font-mono text-xs break-all whitespace-pre-wrap text-sp-body">{{ rawText || '(空响应体)' }}</pre>
         </template>
       </template>
 
@@ -279,40 +279,40 @@ function downloadRecord(): void {
       <template v-else>
         <div class="space-y-4">
           <section>
-            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">请求</h3>
-            <div class="space-y-1.5 rounded-lg bg-zinc-900 p-3 font-mono text-xs ring-1 ring-white/10">
-              <div class="break-all"><span class="text-zinc-500">URL:</span><span class="text-zinc-300"> {{ record.url }}</span></div>
-              <div><span class="text-zinc-500">方法:</span><span class="text-zinc-300"> {{ record.method }}</span><span class="ml-3 text-zinc-500">来源:</span><span class="text-zinc-300"> {{ record.source }}</span><span class="ml-3 text-zinc-500">耗时:</span><span class="text-zinc-300"> {{ record.duration }}ms</span></div>
+            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase">请求</h3>
+            <div class="space-y-1.5 rounded-lg bg-sp-elev p-3 font-mono text-xs ring-1 ring-sp-border">
+              <div class="break-all"><span class="text-sp-faint">URL:</span><span class="text-sp-body"> {{ record.url }}</span></div>
+              <div><span class="text-sp-faint">方法:</span><span class="text-sp-body"> {{ record.method }}</span><span class="ml-3 text-sp-faint">来源:</span><span class="text-sp-body"> {{ record.source }}</span><span class="ml-3 text-sp-faint">耗时:</span><span class="text-sp-body"> {{ record.duration }}ms</span></div>
               <div v-if="record.reqBody" class="break-all">
-                <span class="text-zinc-500">请求体:</span>
+                <span class="text-sp-faint">请求体:</span>
                 <template v-if="prettyReqBody">
-                  <pre class="sp-scroll mt-1.5 max-h-72 overflow-auto rounded bg-black/30 p-2 font-mono text-xs break-all whitespace-pre-wrap text-zinc-300">{{ prettyReqBody.slice(0, PRETTY_REQ_LIMIT) }}</pre>
-                  <div v-if="prettyReqTruncated" class="mt-1 text-[11px] text-amber-400">请求体较大,格式化后仅渲染前 {{ fmtBytes(PRETTY_REQ_LIMIT) }},完整内容请用顶栏「导出整条记录」</div>
+                  <pre class="sp-scroll mt-1.5 max-h-72 overflow-auto rounded bg-sp-inset p-2 font-mono text-xs break-all whitespace-pre-wrap text-sp-body">{{ prettyReqBody.slice(0, PRETTY_REQ_LIMIT) }}</pre>
+                  <div v-if="prettyReqTruncated" class="mt-1 text-[11px] text-sp-warn">请求体较大,格式化后仅渲染前 {{ fmtBytes(PRETTY_REQ_LIMIT) }},完整内容请用顶栏「导出整条记录」</div>
                 </template>
-                <span v-else class="text-zinc-300"> {{ record.reqBody.slice(0, 2000) }}</span>
+                <span v-else class="text-sp-body"> {{ record.reqBody.slice(0, 2000) }}</span>
               </div>
             </div>
           </section>
 
           <section>
-            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">响应头({{ record.resHeaders.length }})</h3>
-            <div class="overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-white/10">
-              <div v-for="h in record.resHeaders" :key="h.name" class="flex gap-3 border-b border-white/5 px-3 py-1.5 font-mono text-xs last:border-b-0">
-                <span class="w-48 shrink-0 text-sky-300">{{ h.name }}</span>
-                <span class="min-w-0 break-all" :class="headerMasked(h) ? 'text-amber-400/80' : 'text-zinc-400'">{{ headerMasked(h) ? MASK : h.value }}</span>
+            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase">响应头({{ record.resHeaders.length }})</h3>
+            <div class="overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border">
+              <div v-for="h in record.resHeaders" :key="h.name" class="flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0">
+                <span class="w-48 shrink-0 text-sp-info">{{ h.name }}</span>
+                <span class="min-w-0 break-all" :class="headerMasked(h) ? 'text-sp-warn/80' : 'text-sp-muted'">{{ headerMasked(h) ? MASK : h.value }}</span>
               </div>
-              <div v-if="!record.resHeaders.length" class="px-3 py-2 text-xs text-zinc-600">(无)</div>
+              <div v-if="!record.resHeaders.length" class="px-3 py-2 text-xs text-sp-ghost">(无)</div>
             </div>
           </section>
 
           <section>
-            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">请求头({{ record.reqHeaders.length }})</h3>
-            <div class="overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-white/10">
-              <div v-for="h in record.reqHeaders" :key="h.name" class="flex gap-3 border-b border-white/5 px-3 py-1.5 font-mono text-xs last:border-b-0">
-                <span class="w-48 shrink-0 text-sky-300">{{ h.name }}</span>
-                <span class="min-w-0 break-all" :class="headerMasked(h) ? 'text-amber-400/80' : 'text-zinc-400'">{{ headerMasked(h) ? MASK : h.value }}</span>
+            <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase">请求头({{ record.reqHeaders.length }})</h3>
+            <div class="overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border">
+              <div v-for="h in record.reqHeaders" :key="h.name" class="flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0">
+                <span class="w-48 shrink-0 text-sp-info">{{ h.name }}</span>
+                <span class="min-w-0 break-all" :class="headerMasked(h) ? 'text-sp-warn/80' : 'text-sp-muted'">{{ headerMasked(h) ? MASK : h.value }}</span>
               </div>
-              <div v-if="!record.reqHeaders.length" class="px-3 py-2 text-xs text-zinc-600">(无)</div>
+              <div v-if="!record.reqHeaders.length" class="px-3 py-2 text-xs text-sp-ghost">(无)</div>
             </div>
           </section>
         </div>
@@ -323,10 +323,10 @@ function downloadRecord(): void {
   <!-- 空状态 -->
   <div v-else class="flex h-full items-center justify-center">
     <div class="text-center">
-      <svg class="mx-auto h-10 w-10 text-zinc-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="mx-auto h-10 w-10 text-sp-ghost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
       </svg>
-      <p class="mt-3 text-xs text-zinc-600">在左侧选择一条记录查看详情</p>
+      <p class="mt-3 text-xs text-sp-ghost">在左侧选择一条记录查看详情</p>
     </div>
   </div>
 </template>

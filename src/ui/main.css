@@ -1,25 +1,172 @@
 @import "tailwindcss";
 
-/* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随深色主题 */
+/*
+ * 主题令牌:组件里只写语义类名(bg-sp-bg / text-sp-muted …),不直接写调色板色阶。
+ * 这里只做"名字 → 变量"的映射,真正的取值在下方 :host / [data-sp-mode] / [data-sp-accent] 块里,
+ * 所以切换主题只需改根节点上的两个 data 属性,无需重编译样式。
+ *
+ * 必须用 inline:普通 @theme 会把 `--color-sp-bg: var(--sp-bg)` 发射到 :host 上,而自定义属性里的
+ * var() 替换在"声明它的元素"上就已完成,后代再覆盖 --sp-bg 不会生效;inline 让工具类直接写
+ * `background-color: var(--sp-bg)`,在使用它的元素上解析,[data-sp-mode="light"] 的覆盖才能命中。
+ */
+@theme inline {
+  /* 中性色 */
+  --color-sp-bg: var(--sp-bg);          /* 面板底 */
+  --color-sp-elev: var(--sp-elev);      /* 卡片 / 头部 / 悬浮按钮 hover */
+  --color-sp-input: var(--sp-input);    /* 输入框 / 下拉 / 关闭态开关 */
+  --color-sp-active: var(--sp-active);  /* 选中的 Tab 底 */
+  --color-sp-hover: var(--sp-hover);    /* hover 底 */
+  --color-sp-border: var(--sp-border);  /* 主要边框 / ring */
+  --color-sp-line: var(--sp-line);      /* 列表内细分隔线 */
+  --color-sp-inset: var(--sp-inset);    /* 卡片内嵌的更深一层底 */
+  --color-sp-mask: var(--sp-mask);      /* 弹层蒙版 */
+  --color-sp-fg: var(--sp-fg);          /* 标题 / 正文主色 */
+  --color-sp-body: var(--sp-body);      /* 等宽正文(URL / Raw) */
+  --color-sp-muted: var(--sp-muted);    /* 次级图标 / header 值 */
+  --color-sp-faint: var(--sp-faint);    /* 标签 / 占位符 / 弱化数字 */
+  --color-sp-ghost: var(--sp-ghost);     /* 空状态图标 / 极弱元信息 */
+  /* 强调色:选中 / 聚焦 / 未读角标 / 主按钮,随用户选择切换 */
+  --color-sp-accent: var(--sp-accent);
+  --color-sp-accent-fg: var(--sp-accent-fg);
+  --color-sp-accent-solid: var(--sp-accent-solid);
+  --color-sp-on-accent: var(--sp-on-accent);
+  /* 语义色:状态码 / 方法 / 语法高亮,固定不随强调色变 */
+  --color-sp-ok: var(--sp-ok);
+  --color-sp-info: var(--sp-info);
+  --color-sp-warn: var(--sp-warn);
+  --color-sp-err: var(--sp-err);
+  --color-sp-bool: var(--sp-bool);
+}
+
+/*
+ * 深色(默认,与改造前取值一致)。
+ * 变量挂在 :host 上:面板内抽屉、独立窗口两个 Shadow DOM 各自的宿主,面板里所有根节点
+ * (悬浮按钮 / 抽屉 / 提示条)都从这里继承;浅色由各根节点上的 [data-sp-mode="light"] 覆盖。
+ */
+:host {
+  --sp-bg: #09090b;
+  --sp-elev: #18181b;
+  --sp-input: #27272a;
+  --sp-active: #52525b;
+  --sp-hover: rgb(255 255 255 / 0.05);
+  --sp-border: rgb(255 255 255 / 0.1);
+  --sp-line: rgb(255 255 255 / 0.05);
+  --sp-inset: rgb(0 0 0 / 0.3);
+  --sp-mask: rgb(0 0 0 / 0.7);
+  --sp-fg: #e4e4e7;
+  --sp-body: #d4d4d8;
+  --sp-muted: #a1a1aa;
+  --sp-faint: #71717a;
+  --sp-ghost: #52525b;
+  --sp-scrollbar: #3f3f46;
+  --sp-scrollbar-hover: #52525b;
+  --sp-ok: #34d399;
+  --sp-info: #7dd3fc;
+  --sp-warn: #fbbf24;
+  --sp-err: #fb7185;
+  --sp-bool: #c084fc;
+  --sp-on-accent: #ffffff;
+  /* 强调色默认蓝(各根节点始终带 data-sp-accent,这里只是兜底) */
+  --sp-accent: #3b82f6;
+  --sp-accent-fg: #93c5fd;
+  --sp-accent-solid: #2563eb;
+  /*
+   * Tailwind 4 的边框类写成 `border-left-style: var(--tw-border-style)`,默认值靠 @property 注册提供;
+   * 而 @property 在 Shadow DOM 内不生效,变量缺失会让边框样式回退为 none(宽度算成 0),
+   * 面板里所有 1px 分隔线和选中行竖条都画不出来。这里显式给默认值兜底。
+   */
+  --tw-border-style: solid;
+}
+
+/* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题 */
 .sp-root {
   color-scheme: dark;
 }
 
-/* Shadow DOM 内的滚动条 */
+/* ---------- 浅色:语义色整体加深一级,保证白底对比度 ---------- */
+[data-sp-mode="light"] {
+  color-scheme: light;
+  --sp-bg: #ffffff;
+  --sp-elev: #f4f4f5;
+  --sp-input: #e4e4e7;
+  --sp-active: #d4d4d8;
+  --sp-hover: rgb(0 0 0 / 0.05);
+  --sp-border: rgb(0 0 0 / 0.1);
+  --sp-line: rgb(0 0 0 / 0.06);
+  --sp-inset: rgb(0 0 0 / 0.05);
+  --sp-mask: rgb(0 0 0 / 0.45);
+  --sp-fg: #18181b;
+  --sp-body: #3f3f46;
+  --sp-muted: #52525b;
+  --sp-faint: #71717a;
+  --sp-ghost: #a1a1aa;
+  --sp-scrollbar: #c4c4c8;
+  --sp-scrollbar-hover: #a1a1aa;
+  --sp-ok: #059669;
+  --sp-info: #0369a1;
+  --sp-warn: #b45309;
+  --sp-err: #e11d48;
+  --sp-bool: #7e22ce;
+}
+
+/* ---------- 强调色:四个预设,深色取亮阶、浅色取暗阶 ---------- */
+[data-sp-accent="blue"] {
+  --sp-accent: #3b82f6;
+  --sp-accent-fg: #93c5fd;
+  --sp-accent-solid: #2563eb;
+}
+[data-sp-accent="violet"] {
+  --sp-accent: #8b5cf6;
+  --sp-accent-fg: #c4b5fd;
+  --sp-accent-solid: #7c3aed;
+}
+[data-sp-accent="teal"] {
+  --sp-accent: #14b8a6;
+  --sp-accent-fg: #5eead4;
+  --sp-accent-solid: #0d9488;
+}
+[data-sp-accent="orange"] {
+  --sp-accent: #f97316;
+  --sp-accent-fg: #fdba74;
+  --sp-accent-solid: #ea580c;
+}
+
+[data-sp-mode="light"][data-sp-accent="blue"] {
+  --sp-accent: #2563eb;
+  --sp-accent-fg: #1d4ed8;
+  --sp-accent-solid: #2563eb;
+}
+[data-sp-mode="light"][data-sp-accent="violet"] {
+  --sp-accent: #7c3aed;
+  --sp-accent-fg: #6d28d9;
+  --sp-accent-solid: #6d28d9;
+}
+[data-sp-mode="light"][data-sp-accent="teal"] {
+  --sp-accent: #0d9488;
+  --sp-accent-fg: #0f766e;
+  --sp-accent-solid: #0f766e;
+}
+[data-sp-mode="light"][data-sp-accent="orange"] {
+  --sp-accent: #ea580c;
+  --sp-accent-fg: #c2410c;
+  --sp-accent-solid: #c2410c;
+}
+
+/* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题 */
 .sp-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #3f3f46 transparent;
+  scrollbar-color: var(--sp-scrollbar) transparent;
 }
 .sp-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .sp-scroll::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: var(--sp-scrollbar);
   border-radius: 9999px;
 }
 .sp-scroll::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+  background: var(--sp-scrollbar-hover);
 }
 .sp-scroll::-webkit-scrollbar-track {
   background: transparent;
