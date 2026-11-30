@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { store } from '../store/records';
-import { settings } from '../store/settings';
+import { settings, themeAttrs } from '../store/settings';
 import { openPopout, popout } from './popout';
 import { useFabDrag } from './dragFab';
 // 面板内嵌 LOGO(64px,构建时内联为 data URL,不依赖外链)
@@ -56,16 +56,19 @@ const fabTitle = computed(() => {
 </script>
 
 <template>
-  <!-- 浮动入口:可拖动,位置记忆;默认停在右下角 -->
+  <!-- 浮动入口:可拖动,位置记忆;默认停在右下角。
+       w-max + nowrap:拖动后用 left/top 定位,贴近视口右缘时可用宽度不足,浏览器会把按钮压窄换行,
+       固定为内容宽度后尺寸恒定,边界夹取(按下时量到的尺寸)才准确 -->
   <button
     ref="btn"
     type="button"
-    class="fixed z-[2147483647] flex select-none items-center gap-2 rounded-full bg-zinc-900/90 py-2.5 pr-4 pl-4 text-zinc-200 shadow-lg shadow-black/40 ring-1 ring-white/10 backdrop-blur touch-none"
+    class="fixed z-[2147483647] flex w-max select-none items-center gap-2 rounded-full bg-sp-bg/90 py-2.5 pr-4 pl-4 text-sp-fg shadow-lg shadow-black/40 ring-1 ring-sp-border backdrop-blur touch-none whitespace-nowrap"
     :class="[
       pos ? '-translate-x-1/2 -translate-y-1/2' : 'right-5 bottom-5',
-      dragging ? 'cursor-grabbing transition-none' : 'cursor-grab transition-all hover:scale-105 hover:bg-zinc-800/90 active:scale-95',
+      dragging ? 'cursor-grabbing transition-none' : 'cursor-grab transition-all hover:scale-105 hover:bg-sp-elev/90 active:scale-95',
       settings.capture ? '' : 'opacity-70',
     ]"
+    v-bind="themeAttrs"
     :style="pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined"
     :title="fabTitle"
     @pointerdown="onPointerDown"
@@ -80,16 +83,17 @@ const fabTitle = computed(() => {
     <span
       v-if="store.unread"
       :key="store.unread"
-      class="sp-pop flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500 px-1.5 text-[11px] font-bold text-white"
+      class="sp-pop flex h-5 min-w-5 items-center justify-center rounded-full bg-sp-accent px-1.5 text-[11px] font-bold text-sp-on-accent"
     >
       {{ store.unread > 99 ? '99+' : store.unread }}
     </span>
   </button>
 
-  <!-- 一次性提示(顶部居中) -->
+  <!-- 一次性提示(顶部居中);v-bind 主题属性:它在面板外,需要自己带一份主题变量 -->
   <div
     v-if="notice"
-    class="pointer-events-none fixed top-6 left-1/2 z-[2147483647] -translate-x-1/2 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs text-zinc-100 shadow-lg shadow-black/40 ring-1 ring-white/10"
+    v-bind="themeAttrs"
+    class="pointer-events-none fixed top-6 left-1/2 z-[2147483647] -translate-x-1/2 rounded-lg bg-sp-input px-3 py-1.5 text-xs text-sp-fg shadow-lg shadow-black/40 ring-1 ring-sp-border"
   >
     {{ notice }}
   </div>
