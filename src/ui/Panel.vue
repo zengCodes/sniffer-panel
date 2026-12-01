@@ -10,6 +10,7 @@ import logoUrl from '../assets/logo-64.png';
 import RecordList from './RecordList.vue';
 import RecordDetail from './RecordDetail.vue';
 import ThemeMenu from './ThemeMenu.vue';
+import { requestBodySearch } from './bodySearch';
 
 /**
  * 面板主体(标题栏 + 列表 + 详情),两种宿主共用:
@@ -58,6 +59,14 @@ const filtered = computed(() => {
 });
 
 /** 方法下拉只列当前记录里出现过的,避免空选项 */
+
+/** 面板内任意位置 Ctrl/Cmd+F 唤起响应体搜索(焦点在列表里也生效),并截停浏览器自带查找 */
+function onKeydown(e: KeyboardEvent): void {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    requestBodySearch();
+  }
+}
 const methodOptions = computed(() =>
   [...new Set(store.records.map((r) => r.method))].sort(),
 );
@@ -103,7 +112,9 @@ async function clearRecords(): Promise<void> {
 <template>
   <div
     v-bind="themeAttrs"
-    class="sp-root flex flex-col bg-sp-bg font-sans text-sp-fg"
+    class="sp-root flex flex-col bg-sp-bg font-sans text-sp-fg outline-none"
+    tabindex="-1"
+    @keydown="onKeydown"
     :class="
       popout
         ? 'h-full w-full'

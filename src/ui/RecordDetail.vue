@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, markRaw, nextTick, ref, shallowRef, watch } from 'vue';
 import { store, getOversizedBody } from '../store/records';
 import { settings } from '../store/settings';
 import { db } from '../capture/db';
 import { isSensitiveHeader, MASK } from '../capture/sensitive';
 import type { HeaderPair } from '../types';
-import JsonTree from './JsonTree.vue';
+import BodySearch from './BodySearch.vue';
+import RawView from './RawView.vue';
+import HitList from './HitList.vue';
+import JsonIndexTree, { type TreeCtx } from './JsonIndexTree.vue';
+import { ScanAbortedError, useBodySearch } from './bodySearch';
+import { type JsonIndex, JsonIndexError, makeScopeFilter, nodeAt } from './jsonIndex';
+import { buildIndexAnywhere } from './workerClient';
 import { copyText, downloadText, fmtBytes, safeFileName } from './utils';
 
 const TABS = ['JSON', 'Raw', 'Headers'] as const;
@@ -18,13 +24,23 @@ const copied = ref(false);
 
 const record = computed(() => store.records.find((r) => r.id === store.selectedId) ?? null);
 
-// 2MB 以内选中即自动解析;超大响应默认不解析(防止选中记录就卡页面),提供按钮按需解析
+/**
+ * JSON 视图走"偏移索引树":顺序扫一遍原文只记偏移(TypedArray),不 JSON.parse,
+ * 内存约为文本的 1~1.5 倍而非 3~5 倍,几十 MB 的响应也能出树、出 JSONPath。
+ * 2MB 以内选中即自动构建;更大的默认不构建(防选中就卡),按钮按需构建。
+ */
 const PARSE_LIMIT = 2 * 1024 * 1024;
-// 超过该大小时解析内存约为文本的 3~5 倍,按钮上提示风险
-const HARD_WARN_LIMIT = 50 * 1024 * 1024;
-const parsed = ref<{ ok: boolean; data?: unknown; error?: string; large?: boolean; nonJson?: boolean } | null>(null);
-const forceParsing = ref(false);
-const parseMs = ref(0);
+
+// 索引里全是 TypedArray,不该被响应式代理(代理后的下标访问慢数倍),用 shallowRef + markRaw 保持原始引用
+const idx = shallowRef<JsonIndex | null>(null);
+const idxError = ref('');
+/** 响应声明 / 内容嗅探为非 JSON */
+const nonJson = ref(false);
+const building = ref(false);
+const buildProgress = ref(0);
+const buildMs = ref(0);
+const treeRef = ref<{ reveal: (target: number) => Promise<void> } | null>(null);
+let buildCtl: AbortController | null = null;
 
 /** 是否按 JSON 处理:content-type 声明 json,或内容以 { [ 开头(服务端漏标类型时按内容嗅探) */
 function isJsonLike(ctype: string, body: string): boolean {
@@ -33,13 +49,23 @@ function isJsonLike(ctype: string, body: string): boolean {
   return head.startsWith('{') || head.startsWith('[');
 }
 
+// 响应体搜索:不依赖 JSON 树,直接在全文上扫偏移量,Raw 视图按偏移量虚拟滚动定位
+type ScopeFilter = (offset: number, length: number, scope: 'all' | 'key' | 'value') => boolean;
+const scopeFilter = ref<ScopeFilter | null>(null);
+const treeCtx = ref<TreeCtx | null>(null);
+const search = useBodySearch(
+  fullBody,
+  () => record.value?.id,
+  scopeFilter,
+  computed(() => tab.value !== 'Headers' && !!record.value && !!fullBody.value && !loadingBody.value),
+);
+
 watch(
   () => record.value?.id,
   async (id) => {
+    buildCtl?.abort();
     fullBody.value = '';
-    parsed.value = null;
-    forceParsing.value = false;
-    parseMs.value = 0;
+    resetIndex();
     if (id == null) return;
     let body = record.value?.body ?? '';
     if (record.value?.oversized) {
@@ -56,63 +82,126 @@ watch(
     }
     fullBody.value = body;
     if (!body && record.value?.oversized) {
-      parsed.value = {
-        ok: false,
-        error: '该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求',
-      };
+      idxError.value = '该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求';
       return;
     }
-    // 非 JSON 响应(text/plain、text/html 等):不尝试解析,提示后自动切到 Raw
+    // 非 JSON 响应(text/plain、text/html 等):不构建索引,提示后自动切到 Raw
     if (body && !isJsonLike(record.value?.contentType ?? '', body)) {
       const ct = record.value?.contentType || '';
-      parsed.value = {
-        ok: false,
-        nonJson: true,
-        error: ct ? `响应类型为 ${ct},非 JSON 数据` : '响应未声明 content-type,内容非 JSON',
-      };
+      nonJson.value = true;
+      idxError.value = ct ? `响应类型为 ${ct},非 JSON 数据` : '响应未声明 content-type,内容非 JSON';
       if (tab.value === 'JSON') tab.value = 'Raw';
       return;
     }
-    if (body && body.length <= PARSE_LIMIT) {
-      try {
-        parsed.value = { ok: true, data: JSON.parse(body) };
-      } catch (e) {
-        parsed.value = { ok: false, error: `JSON 解析失败:${e instanceof Error ? e.message : String(e)}` };
-      }
-    } else if (body) {
-      parsed.value = { ok: false, large: true, error: '响应体超过 2MB 解析阈值,未自动渲染 JSON 树' };
-    }
+    if (body && body.length <= PARSE_LIMIT) void buildIndex();
   },
   { immediate: true },
 );
 
-// Raw 视图只渲染前 200KB,完整内容走下载
-const RAW_LIMIT = 200 * 1024;
-const rawText = computed(() => fullBody.value.slice(0, RAW_LIMIT));
-const rawTruncated = computed(() => fullBody.value.length > RAW_LIMIT);
+function resetIndex(): void {
+  idx.value = null;
+  idxError.value = '';
+  nonJson.value = false;
+  building.value = false;
+  buildProgress.value = 0;
+  buildMs.value = 0;
+  scopeFilter.value = null;
+  treeCtx.value = null;
+}
+
+/** 构建偏移索引(分片让出主线程,可被切换记录中断);失败时把错误写进 idxError */
+async function buildIndex(): Promise<void> {
+  const body = fullBody.value;
+  if (!body || building.value || idx.value) return;
+  buildCtl?.abort();
+  buildCtl = new AbortController();
+  const ctl = buildCtl;
+  building.value = true;
+  buildProgress.value = 0;
+  idxError.value = '';
+  const t0 = performance.now();
+  try {
+    // Worker 优先(不占主线程),CSP 禁 Worker 时内部回退主线程分片
+    const r = await buildIndexAnywhere(body, {
+      signal: ctl.signal,
+      onProgress: (done, total) => {
+        if (!ctl.signal.aborted) buildProgress.value = total ? done / total : 1;
+      },
+    });
+    if (ctl.signal.aborted) return;
+    idx.value = r;
+    buildMs.value = Math.round(performance.now() - t0);
+    scopeFilter.value = makeScopeFilter(r);
+    treeCtx.value = {
+      idx: markRaw(r),
+      text: body,
+      hits: search.s.offsets,
+      lens: search.s.lens,
+      expanded: new Set(),
+      collapsed: new Set(),
+      winFrom: new Map(),
+      subtreeHits: new Map(),
+      activeNode: -1,
+      activeHit: -1,
+      rootEl: null,
+      countCache: new Map(),
+    };
+  } catch (e) {
+    if (e instanceof ScanAbortedError) return;
+    idxError.value = e instanceof JsonIndexError ? `JSON 解析失败:${e.message}` : `JSON 解析失败:${e instanceof Error ? e.message : String(e)}`;
+  } finally {
+    if (!ctl.signal.aborted) building.value = false;
+  }
+}
 
 const sizeLabel = computed(() => fmtBytes(record.value?.size ?? fullBody.value.length));
+
+/** 命中 → 节点角标:每处命中沿父链向上累加,树里就能看到哪些子树有结果 */
+watch(
+  () => [search.s.offsets, idx.value],
+  () => {
+    const ix = idx.value;
+    const ctx = treeCtx.value;
+    if (!ix || !ctx) return;
+    const m = new Map<number, number>();
+    for (const off of search.s.offsets) {
+      for (let n = nodeAt(ix, off); n !== -1; n = ix.parents[n]) m.set(n, (m.get(n) ?? 0) + 1);
+    }
+    ctx.subtreeHits = m;
+    ctx.activeHit = search.s.active;
+    ctx.activeNode = search.s.active >= 0 ? nodeAt(ix, search.s.offsets[search.s.active]) : -1;
+  },
+);
+
+/** 当前命中变化且在 JSON 页:自动展开到命中节点 */
+watch(
+  () => [search.s.active, tab.value, treeCtx.value],
+  async () => {
+    if (tab.value !== 'JSON' || search.s.active < 0 || !idx.value || !treeCtx.value) return;
+    await nextTick();
+    await treeRef.value?.reveal(nodeAt(idx.value, search.s.offsets[search.s.active]));
+  },
+);
+
+/** 结果列表"树"按钮:切到 JSON 页并定位(未建索引时先构建) */
+async function locateInTree(i: number): Promise<void> {
+  search.s.active = i;
+  tab.value = 'JSON';
+  if (!idx.value) await buildIndex();
+}
+
+/** Ctrl/Cmd+F 在详情区任意位置唤起搜索(截停浏览器查找) */
+function onKeydown(e: KeyboardEvent): void {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    if (tab.value !== 'Headers' && fullBody.value) search.open();
+  }
+}
 
 async function copyBody(): Promise<void> {
   if (!fullBody.value) return;
   copied.value = await copyText(fullBody.value);
   setTimeout(() => (copied.value = false), 1200);
-}
-
-// 超大响应体的按需解析:先让出一帧渲染 loading,再阻塞式 parse,避免 UI 无响应的错觉
-async function parseLarge(): Promise<void> {
-  if (!fullBody.value || forceParsing.value) return;
-  forceParsing.value = true;
-  await new Promise((r) => setTimeout(r, 50));
-  const t0 = performance.now();
-  try {
-    parsed.value = { ok: true, data: JSON.parse(fullBody.value), large: true };
-    parseMs.value = Math.round(performance.now() - t0);
-  } catch (e) {
-    parsed.value = { ok: false, large: true, error: `JSON 解析失败:${e instanceof Error ? e.message : String(e)}` };
-  } finally {
-    forceParsing.value = false;
-  }
 }
 
 function downloadBody(): void {
@@ -147,7 +236,7 @@ function downloadRecord(): void {
 </script>
 
 <template>
-  <div v-if="record" class="flex h-full min-h-0 flex-col">
+  <div v-if="record" class="flex h-full min-h-0 flex-col outline-none" tabindex="-1" @keydown="onKeydown">
     <!-- 详情顶栏 -->
     <div class="flex h-10 shrink-0 items-center gap-3 border-b border-sp-border px-4">
       <div class="flex shrink-0 gap-0.5 rounded-md bg-sp-input/60 p-0.5 ring-1 ring-sp-border">
@@ -188,6 +277,19 @@ function downloadRecord(): void {
 
       <div class="flex shrink-0 items-center gap-1">
         <button
+          v-if="tab !== 'Headers'"
+          :title="!fullBody ? '响应体为空,无可搜索内容' : search.s.open ? '关闭搜索(Esc)' : '搜索响应体(Ctrl+F)'"
+          class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          :class="search.s.open ? 'bg-sp-active/60 text-sp-fg' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
+          :disabled="!fullBody"
+          @click="search.s.open ? search.close() : search.open()"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        </button>
+        <button
           :title="!fullBody ? '响应体为空,无可复制内容' : copied ? '已复制' : '复制响应体'"
           class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           :class="copied ? 'text-sp-ok' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
@@ -225,58 +327,79 @@ function downloadRecord(): void {
       </div>
     </div>
 
-    <!-- 内容区 -->
-    <div class="sp-scroll min-h-0 flex-1 overflow-auto p-4">
-      <!-- JSON 树 -->
-      <template v-if="tab === 'JSON'">
+    <!-- 内容区:搜索条(JSON / Raw 共用)+ 各 Tab 自持滚动 -->
+    <div class="flex min-h-0 flex-1 flex-col">
+      <BodySearch
+        v-if="search.s.open && tab !== 'Headers'"
+        :s="search.s"
+        :total="search.total.value"
+        :can-scope="search.canScope.value"
+        @next="search.next"
+        @prev="search.prev"
+        @close="search.close"
+      />
+      <!-- 搜索结果列表:JSONPath + 上下文,两个 Tab 共用 -->
+      <HitList
+        v-if="search.s.open && search.s.showList && idx && search.s.offsets.length"
+        :idx="idx"
+        :text="fullBody"
+        :hits="search.s.offsets"
+        :lens="search.s.lens"
+        :active="search.s.active"
+        @select="search.s.active = $event"
+        @locate="locateInTree"
+      />
+
+      <!-- JSON 索引树 -->
+      <div v-if="tab === 'JSON'" class="sp-scroll relative min-h-0 flex-1 overflow-auto p-4">
         <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
-        <div v-else-if="parsed?.ok" class="min-w-0">
-          <div v-if="parsed.large" class="mb-3 rounded-lg bg-sp-info/10 px-3 py-2 font-mono text-[11px] text-sp-info ring-1 ring-sp-info/30">
-            超大响应体已手动解析:{{ sizeLabel }} · 耗时 {{ parseMs }}ms(树已分批渲染,单层最多 300 项)
+        <div v-else-if="treeCtx" class="min-w-0">
+          <div v-if="fullBody.length > PARSE_LIMIT" class="mb-3 rounded-lg bg-sp-info/10 px-3 py-2 font-mono text-[11px] text-sp-info ring-1 ring-sp-info/30">
+            超大响应体索引树:{{ sizeLabel }} · {{ treeCtx.idx.count }} 节点 · 构建 {{ buildMs }}ms(只记偏移不解析对象,单层最多 300 项分批渲染)
           </div>
-          <JsonTree :value="parsed.data" :depth="0" />
+          <JsonIndexTree ref="treeRef" :ctx="treeCtx" :node="0" :depth="0" />
         </div>
         <div v-else class="rounded-lg bg-sp-elev p-4 ring-1 ring-sp-border">
-          <p class="text-xs text-sp-warn">{{ parsed?.error || '响应体为空' }}</p>
-          <p v-if="parsed?.nonJson" class="mt-1 text-[11px] text-sp-faint">已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容</p>
-          <template v-else>
-            <p v-if="parsed?.large" class="mt-1 text-[11px] text-sp-faint">
-              树组件已做分批渲染,可直接解析查看;超过 {{ fmtBytes(HARD_WARN_LIMIT) }} 时解析内存占用较大{{ fullBody.length > HARD_WARN_LIMIT ? `(当前 ${sizeLabel},建议下载文件)` : '' }}
-            </p>
-            <p v-else class="mt-1 text-[11px] text-sp-faint">该响应不是合法 JSON,可切换到 Raw / Headers 查看</p>
-          </template>
+          <p class="text-xs text-sp-warn">{{ idxError || (building ? '' : '响应体为空') }}</p>
+          <p v-if="nonJson" class="mt-1 text-[11px] text-sp-faint">已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容</p>
+          <p v-else-if="!idxError && fullBody" class="mt-1 text-[11px] text-sp-faint">
+            响应体超过 {{ fmtBytes(PARSE_LIMIT) }},未自动构建 JSON 索引树;搜索响应体不受此限制,无需建树即可搜(Ctrl+F)
+          </p>
+          <div v-if="building" class="mt-3 flex items-center gap-2 text-xs text-sp-muted">
+            <span>正在构建索引,{{ sizeLabel }} 体量约需 1~2 秒…</span>
+            <span class="font-mono text-sp-faint">{{ Math.round(buildProgress * 100) }}%</span>
+          </div>
           <button
-            v-if="parsed?.nonJson"
+            v-else-if="nonJson"
             class="mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90"
             @click="tab = 'Raw'"
           >
             切换到 Raw 查看
           </button>
           <button
-            v-else-if="parsed?.large && fullBody && !forceParsing"
+            v-else-if="!idxError && fullBody"
             class="mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90"
-            @click="parseLarge"
+            @click="buildIndex"
           >
-            解析 JSON 树({{ sizeLabel }}{{ fullBody.length > HARD_WARN_LIMIT ? ',较慢' : '' }})
+            构建 JSON 索引树({{ sizeLabel }})
           </button>
-          <div v-else-if="forceParsing" class="mt-3 text-xs text-sp-muted">解析中,{{ sizeLabel }} 体量约需几百毫秒…</div>
         </div>
-      </template>
+      </div>
 
-      <!-- Raw -->
+      <!-- Raw:虚拟滚动,任意大小都能完整浏览 -->
       <template v-else-if="tab === 'Raw'">
         <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
-        <template v-else>
-          <div v-if="rawTruncated" class="mb-3 flex items-center justify-between rounded-lg bg-sp-warn/10 px-3 py-2 ring-1 ring-sp-warn/30">
-            <span class="text-[11px] text-sp-warn">仅渲染前 200KB(共 {{ sizeLabel }}),完整内容请下载文件</span>
-            <button class="text-[11px] text-sp-warn underline hover:text-sp-warn" @click="downloadBody">下载完整文件</button>
-          </div>
-          <pre class="sp-scroll font-mono text-xs break-all whitespace-pre-wrap text-sp-body">{{ rawText || '(空响应体)' }}</pre>
-        </template>
+        <RawView
+          v-else
+          :text="fullBody"
+          :hits="search.s.offsets"
+          :lens="search.s.lens"
+          :active="search.s.active"
+        />
       </template>
 
       <!-- Headers -->
-      <template v-else>
+      <div v-else class="sp-scroll min-h-0 flex-1 overflow-auto p-4">
         <div class="space-y-4">
           <section>
             <h3 class="mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase">请求</h3>
@@ -316,7 +439,7 @@ function downloadRecord(): void {
             </div>
           </section>
         </div>
-      </template>
+      </div>
     </div>
   </div>
 

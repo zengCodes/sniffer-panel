@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ⚡接口抓包面板｜网络请求监控·JSON查看器
 // @namespace    sniffer-panel
-// @version      0.1.6
+// @version      0.1.7
 // @author       sniffer-panel
 // @description  网页右下角一键打开的迷你 Network 面板,不用开 DevTools:全量捕获 fetch / XHR 请求(SSE 流式接口也能看),JSON 树逐层展开、双击复制,一键复制 / 下载 / 导出 JSON,纯本地运行不上传。任意网站装上即用。
 // @license      MIT
@@ -6054,7 +6054,7 @@
 	}
 	var MAX_INLINE_BODY = 5242880;
 	var MAX_STREAM_BODY = 1048576;
-	var seq = 0;
+	var seq$1 = 0;
 	var TAB_ID = Math.random().toString(36).slice(2, 10);
 	function headersToPairs(h) {
 		const out = [];
@@ -6096,7 +6096,7 @@
 			let lastStreamFlush = 0;
 			request.response = (resp) => {
 				try {
-					const id = `${TAB_ID}-${++seq}`;
+					const id = `${TAB_ID}-${++seq$1}`;
 					myId = id;
 					const contentType = resp.headers?.get("content-type") ?? "";
 					const streamed = resp.text === void 0 && resp.json === void 0 && resp.response === void 0 && resp.responseText === void 0;
@@ -6245,20 +6245,20 @@
 		}
 	}
 	var logo_64_default = "data:image/png;base64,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";
-	var _hoisted_1$5 = { class: "flex h-full min-h-0 flex-col" };
-	var _hoisted_2$5 = { class: "sp-scroll flex-1 overflow-y-auto" };
-	var _hoisted_3$4 = ["onClick"];
-	var _hoisted_4$4 = { class: "flex items-center gap-1.5" };
-	var _hoisted_5$4 = {
+	var _hoisted_1$8 = { class: "flex h-full min-h-0 flex-col" };
+	var _hoisted_2$8 = { class: "sp-scroll flex-1 overflow-y-auto" };
+	var _hoisted_3$7 = ["onClick"];
+	var _hoisted_4$7 = { class: "flex items-center gap-1.5" };
+	var _hoisted_5$6 = {
 		key: 0,
 		class: "rounded bg-sp-bool/15 px-1.5 py-0.5 text-[10px] text-sp-bool"
 	};
-	var _hoisted_6$4 = {
+	var _hoisted_6$6 = {
 		key: 1,
 		class: "rounded bg-sp-warn/15 px-1.5 py-0.5 text-[10px] text-sp-warn"
 	};
-	var _hoisted_7$4 = { class: "ml-auto font-mono text-[10px] text-sp-faint" };
-	var _hoisted_8$3 = ["title"];
+	var _hoisted_7$6 = { class: "ml-auto font-mono text-[10px] text-sp-faint" };
+	var _hoisted_8$4 = ["title"];
 	var _hoisted_9$3 = { class: "mt-0.5 font-mono text-[10px] text-sp-ghost" };
 	var _hoisted_10$3 = {
 		key: 0,
@@ -6274,25 +6274,25 @@
 		},
 		setup(__props) {
 			return (_ctx, _cache) => {
-				return openBlock(), createElementBlock("div", _hoisted_1$5, [createBaseVNode("div", _hoisted_2$5, [(openBlock(true), createElementBlock(Fragment, null, renderList(__props.records, (r) => {
+				return openBlock(), createElementBlock("div", _hoisted_1$8, [createBaseVNode("div", _hoisted_2$8, [(openBlock(true), createElementBlock(Fragment, null, renderList(__props.records, (r) => {
 					return openBlock(), createElementBlock("div", {
 						key: r.id,
 						class: normalizeClass(["cursor-pointer border-l-2 px-3 py-2 transition-colors", r.id === unref(store).selectedId ? "border-sp-accent bg-sp-accent/10" : "border-transparent hover:bg-sp-hover"]),
 						onClick: ($event) => unref(selectRecord)(r.id)
 					}, [
-						createBaseVNode("div", _hoisted_4$4, [
+						createBaseVNode("div", _hoisted_4$7, [
 							createBaseVNode("span", { class: normalizeClass(["rounded px-1.5 py-0.5 font-mono text-[10px] font-bold", unref(methodClass)(r.method)]) }, toDisplayString(r.method), 3),
 							createBaseVNode("span", { class: normalizeClass(["rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold", unref(statusClass)(r.status)]) }, toDisplayString(r.status || "ERR"), 3),
-							r.streamed ? (openBlock(), createElementBlock("span", _hoisted_5$4, "流")) : createCommentVNode("", true),
-							r.oversized ? (openBlock(), createElementBlock("span", _hoisted_6$4, "大")) : createCommentVNode("", true),
-							createBaseVNode("span", _hoisted_7$4, toDisplayString(unref(fmtBytes)(r.size)), 1)
+							r.streamed ? (openBlock(), createElementBlock("span", _hoisted_5$6, "流")) : createCommentVNode("", true),
+							r.oversized ? (openBlock(), createElementBlock("span", _hoisted_6$6, "大")) : createCommentVNode("", true),
+							createBaseVNode("span", _hoisted_7$6, toDisplayString(unref(fmtBytes)(r.size)), 1)
 						]),
 						createBaseVNode("div", {
 							class: "mt-1 truncate font-mono text-xs text-sp-body",
 							title: r.url
-						}, toDisplayString(unref(shortUrl)(r.url)), 9, _hoisted_8$3),
+						}, toDisplayString(unref(shortUrl)(r.url)), 9, _hoisted_8$4),
 						createBaseVNode("div", _hoisted_9$3, toDisplayString(unref(fmtDuration)(r.duration)) + " · " + toDisplayString(unref(relTime)(r.ts)), 1)
-					], 10, _hoisted_3$4);
+					], 10, _hoisted_3$7);
 				}), 128)), !__props.records.length ? (openBlock(), createElementBlock("div", _hoisted_10$3, [
 					_cache[0] || (_cache[0] = createBaseVNode("svg", {
 						class: "h-8 w-8 text-sp-ghost",
@@ -6309,33 +6309,1055 @@
 			};
 		}
 	});
+	var _hoisted_1$7 = { class: "flex shrink-0 items-center gap-1 border-b border-sp-border bg-sp-elev px-3 py-1.5" };
+	var _hoisted_2$7 = ["disabled", "title"];
+	var _hoisted_3$6 = ["disabled"];
+	var _hoisted_4$6 = ["disabled"];
+	var _hoisted_5$5 = {
+		key: 1,
+		class: "shrink-0 font-mono text-[11px] text-sp-warn",
+		title: "命中数达到上限,请细化关键词"
+	};
+	var _hoisted_6$5 = ["title"];
+	var _hoisted_7$5 = {
+		key: 3,
+		class: "shrink-0 font-mono text-[11px] text-sp-faint",
+		title: "扫描耗时"
+	};
+	var ON = "bg-sp-accent/20 text-sp-accent-fg";
+	var OFF = "text-sp-muted hover:bg-sp-hover hover:text-sp-fg";
+	var TOGGLE = "h-7 rounded-md px-1.5 font-mono text-[11px] whitespace-nowrap transition-colors select-none";
+	var BodySearch_default = defineComponent({
+		name: "BodySearch",
+		__name: "BodySearch",
+		props: {
+			s: {},
+			total: {},
+			canScope: { type: Boolean }
+		},
+		emits: [
+			"run",
+			"next",
+			"prev",
+			"close"
+		],
+		setup(__props, { emit: __emit }) {
+			const props = __props;
+			const emit = __emit;
+			const input = ref(null);
+			async function focusInput() {
+				await nextTick();
+				input.value?.focus();
+				input.value?.select();
+			}
+			watch(() => props.s.open, (v) => {
+				if (v) focusInput();
+			}, { immediate: true });
+			function onKey(e) {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					if (e.shiftKey) emit("prev");
+					else emit("next");
+				} else if (e.key === "Escape") {
+					e.stopPropagation();
+					emit("close");
+				}
+			}
+			const counter = computed(() => {
+				if (props.s.scanning) return `${Math.round(props.s.progress * 100)}%`;
+				if (props.total) return `${props.s.active + 1} / ${props.total}`;
+				return props.s.query ? "无结果" : "0 / 0";
+			});
+			return (_ctx, _cache) => {
+				return openBlock(), createElementBlock("div", _hoisted_1$7, [
+					_cache[13] || (_cache[13] = createBaseVNode("svg", {
+						class: "h-3.5 w-3.5 shrink-0 text-sp-faint",
+						viewBox: "0 0 24 24",
+						fill: "none",
+						stroke: "currentColor",
+						"stroke-width": "2",
+						"stroke-linecap": "round",
+						"stroke-linejoin": "round"
+					}, [createBaseVNode("circle", {
+						cx: "11",
+						cy: "11",
+						r: "8"
+					}), createBaseVNode("path", { d: "m21 21-4.3-4.3" })], -1)),
+					withDirectives(createBaseVNode("input", {
+						ref_key: "input",
+						ref: input,
+						"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => __props.s.query = $event),
+						spellcheck: "false",
+						placeholder: "搜索响应体,Ctrl+F 唤起,Enter 下一个",
+						class: "h-7 min-w-0 flex-1 rounded-md bg-sp-input px-2 font-mono text-xs text-sp-fg outline-none ring-sp-border placeholder:text-sp-faint focus:ring-1",
+						onKeydown: onKey
+					}, null, 544), [[vModelText, __props.s.query]]),
+					createBaseVNode("button", {
+						class: normalizeClass([TOGGLE, __props.s.ignoreCase ? ON : OFF]),
+						title: "区分大小写",
+						onClick: _cache[1] || (_cache[1] = ($event) => __props.s.ignoreCase = !__props.s.ignoreCase)
+					}, "Aa", 2),
+					createBaseVNode("button", {
+						class: normalizeClass([TOGGLE, __props.s.regex ? ON : OFF]),
+						title: "正则表达式",
+						onClick: _cache[2] || (_cache[2] = ($event) => __props.s.regex = !__props.s.regex)
+					}, ".*", 2),
+					createBaseVNode("button", {
+						class: normalizeClass([TOGGLE, __props.s.word ? ON : OFF]),
+						title: "全词匹配",
+						onClick: _cache[3] || (_cache[3] = ($event) => __props.s.word = !__props.s.word)
+					}, "全词", 2),
+					withDirectives(createBaseVNode("select", {
+						"onUpdate:modelValue": _cache[4] || (_cache[4] = ($event) => __props.s.scope = $event),
+						disabled: !__props.canScope,
+						class: "h-7 rounded-md bg-sp-input px-1 font-mono text-[11px] text-sp-body outline-none disabled:cursor-not-allowed disabled:opacity-40",
+						title: __props.canScope ? "搜索范围(基于 JSON 偏移索引)" : "需先构建 JSON 索引树"
+					}, [..._cache[9] || (_cache[9] = [
+						createBaseVNode("option", { value: "all" }, "全部", -1),
+						createBaseVNode("option", { value: "key" }, "仅键", -1),
+						createBaseVNode("option", { value: "value" }, "仅值", -1)
+					])], 8, _hoisted_2$7), [[vModelSelect, __props.s.scope]]),
+					createBaseVNode("span", { class: normalizeClass(["w-[5.5rem] shrink-0 text-center font-mono text-[11px]", __props.s.scanning ? "text-sp-muted" : __props.total ? "text-sp-fg" : "text-sp-faint"]) }, toDisplayString(counter.value), 3),
+					__props.total ? (openBlock(), createElementBlock("button", {
+						key: 0,
+						class: normalizeClass([TOGGLE, __props.s.showList ? ON : OFF]),
+						title: "结果列表(JSONPath + 上下文)",
+						onClick: _cache[5] || (_cache[5] = ($event) => __props.s.showList = !__props.s.showList)
+					}, "列表", 2)) : createCommentVNode("", true),
+					createBaseVNode("button", {
+						title: "上一个(Shift+Enter)",
+						class: "flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:cursor-not-allowed disabled:opacity-40",
+						disabled: !__props.total,
+						onClick: _cache[6] || (_cache[6] = ($event) => emit("prev"))
+					}, [..._cache[10] || (_cache[10] = [createBaseVNode("svg", {
+						class: "h-3.5 w-3.5",
+						viewBox: "0 0 24 24",
+						fill: "none",
+						stroke: "currentColor",
+						"stroke-width": "2",
+						"stroke-linecap": "round",
+						"stroke-linejoin": "round"
+					}, [createBaseVNode("path", { d: "m18 15-6-6-6 6" })], -1)])], 8, _hoisted_3$6),
+					createBaseVNode("button", {
+						title: "下一个(Enter)",
+						class: "flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:cursor-not-allowed disabled:opacity-40",
+						disabled: !__props.total,
+						onClick: _cache[7] || (_cache[7] = ($event) => emit("next"))
+					}, [..._cache[11] || (_cache[11] = [createBaseVNode("svg", {
+						class: "h-3.5 w-3.5",
+						viewBox: "0 0 24 24",
+						fill: "none",
+						stroke: "currentColor",
+						"stroke-width": "2",
+						"stroke-linecap": "round",
+						"stroke-linejoin": "round"
+					}, [createBaseVNode("path", { d: "m6 9 6 6 6-6" })], -1)])], 8, _hoisted_4$6),
+					__props.s.reachedMax ? (openBlock(), createElementBlock("span", _hoisted_5$5, "已截断")) : __props.s.error ? (openBlock(), createElementBlock("span", {
+						key: 2,
+						class: "max-w-40 truncate font-mono text-[11px] text-sp-err",
+						title: __props.s.error
+					}, toDisplayString(__props.s.error), 9, _hoisted_6$5)) : !__props.s.scanning && __props.total && __props.s.elapsedMs ? (openBlock(), createElementBlock("span", _hoisted_7$5, toDisplayString(__props.s.elapsedMs) + "ms", 1)) : createCommentVNode("", true),
+					createBaseVNode("button", {
+						title: "关闭搜索(Esc)",
+						class: "flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg",
+						onClick: _cache[8] || (_cache[8] = ($event) => emit("close"))
+					}, [..._cache[12] || (_cache[12] = [createBaseVNode("svg", {
+						class: "h-3.5 w-3.5",
+						viewBox: "0 0 24 24",
+						fill: "none",
+						stroke: "currentColor",
+						"stroke-width": "2",
+						"stroke-linecap": "round",
+						"stroke-linejoin": "round"
+					}, [createBaseVNode("path", { d: "M18 6 6 18" }), createBaseVNode("path", { d: "m6 6 12 12" })], -1)])])
+				]);
+			};
+		}
+	});
+	var MAX_HITS = 1e3;
+	var ScanAbortedError = class extends Error {
+		constructor() {
+			super("scan aborted");
+			this.name = "AbortError";
+		}
+	};
+	function isWordChar(c) {
+		return c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c >= "0" && c <= "9" || c === "_" || c === "$";
+	}
+	function isWordBoundary(hay, i, len) {
+		const before = i > 0 ? hay[i - 1] : "";
+		const after = i + len < hay.length ? hay[i + len] : "";
+		return !isWordChar(before) && !isWordChar(after);
+	}
+	function scanWindow(hay, needle, re, from, to, word, maxHits, accept, offsets, lens) {
+		if (re) {
+			re.lastIndex = from;
+			let m;
+			while ((m = re.exec(hay)) !== null) {
+				if (m.index >= to) break;
+				const len = m[0].length;
+				if (!word || isWordBoundary(hay, m.index, len)) {
+					if (!accept || accept(m.index, len)) {
+						offsets.push(m.index);
+						lens.push(len);
+						if (offsets.length >= maxHits) break;
+					}
+				}
+				if (len === 0) re.lastIndex++;
+			}
+			return to;
+		}
+		let i = hay.indexOf(needle, from);
+		while (i !== -1 && i < to) {
+			const len = needle.length;
+			if (!word || isWordBoundary(hay, i, len)) {
+				if (!accept || accept(i, len)) {
+					offsets.push(i);
+					lens.push(len);
+					if (offsets.length >= maxHits) break;
+				}
+			}
+			i = hay.indexOf(needle, i + len);
+		}
+		return i > to ? i : to;
+	}
+	function yieldToMain() {
+		const sched = globalThis.scheduler;
+		if (sched?.yield) return sched.yield();
+		return new Promise((r) => setTimeout(r, 0));
+	}
+	async function scanText(text, query, o = {}) {
+		const offsets = [];
+		const lens = [];
+		if (!text || !query) return {
+			offsets,
+			lens
+		};
+		let re = null;
+		if (o.regex) try {
+			re = new RegExp(query, o.ignoreCase ? "gi" : "g");
+		} catch (e) {
+			throw new Error(`正则无效:${e instanceof Error ? e.message : String(e)}`);
+		}
+		const lower = !!o.ignoreCase && !o.regex;
+		const hay = lower ? text.toLowerCase() : text;
+		const needle = lower ? query.toLowerCase() : query;
+		const maxHits = o.maxHits ?? 1e3;
+		const chunk = o.chunk ?? 1e6;
+		let pos = 0;
+		while (pos < text.length) {
+			if (o.signal?.aborted) throw new ScanAbortedError();
+			const to = Math.min(pos + chunk, text.length);
+			pos = scanWindow(hay, needle, re, pos, to, !!o.word, maxHits, o.accept, offsets, lens);
+			o.onProgress?.(Math.min(pos, text.length), text.length);
+			if (offsets.length >= maxHits) break;
+			await yieldToMain();
+		}
+		return {
+			offsets,
+			lens
+		};
+	}
+	function buildVisualLines(text, wrap) {
+		const w = Math.max(1, wrap);
+		if (!text.length) return Uint32Array.of(0, 0);
+		const starts = [0];
+		let lineStart = 0;
+		for (;;) {
+			const nl = text.indexOf("\n", lineStart);
+			const lineEnd = nl === -1 ? text.length : nl + 1;
+			for (let s = lineStart + w; s < lineEnd; s += w) starts.push(s);
+			if (nl === -1) break;
+			lineStart = lineEnd;
+		}
+		starts.push(text.length);
+		return Uint32Array.from(starts);
+	}
+	function lowerBound(arr, x) {
+		let lo = 0;
+		let hi = arr.length;
+		while (lo < hi) {
+			const mid = lo + hi >>> 1;
+			if (arr[mid] < x) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo;
+	}
+	function floorIndex(arr, x) {
+		const i = lowerBound(arr, x);
+		return arr[i] === x ? i : i - 1;
+	}
+	var jsContent = "(function() {\n	var ScanAbortedError = class extends Error {\n		constructor() {\n			super(\"scan aborted\");\n			this.name = \"AbortError\";\n		}\n	};\n	function isWordChar(c) {\n		return c >= \"a\" && c <= \"z\" || c >= \"A\" && c <= \"Z\" || c >= \"0\" && c <= \"9\" || c === \"_\" || c === \"$\";\n	}\n	function isWordBoundary(hay, i, len) {\n		const before = i > 0 ? hay[i - 1] : \"\";\n		const after = i + len < hay.length ? hay[i + len] : \"\";\n		return !isWordChar(before) && !isWordChar(after);\n	}\n	/**\n	* 纯扫描核心:收集 [from, to) 窗口内的命中,返回下一片的起始位置。\n	* 不碰 DOM、不依赖闭包,主线程分片与 Worker 共用这一份逻辑。\n	*/\n	function scanWindow(hay, needle, re, from, to, word, maxHits, accept, offsets, lens) {\n		if (re) {\n			re.lastIndex = from;\n			let m;\n			while ((m = re.exec(hay)) !== null) {\n				if (m.index >= to) break;\n				const len = m[0].length;\n				if (!word || isWordBoundary(hay, m.index, len)) {\n					if (!accept || accept(m.index, len)) {\n						offsets.push(m.index);\n						lens.push(len);\n						if (offsets.length >= maxHits) break;\n					}\n				}\n				if (len === 0) re.lastIndex++;\n			}\n			return to;\n		}\n		let i = hay.indexOf(needle, from);\n		while (i !== -1 && i < to) {\n			const len = needle.length;\n			if (!word || isWordBoundary(hay, i, len)) {\n				if (!accept || accept(i, len)) {\n					offsets.push(i);\n					lens.push(len);\n					if (offsets.length >= maxHits) break;\n				}\n			}\n			i = hay.indexOf(needle, i + len);\n		}\n		return i > to ? i : to;\n	}\n	function yieldToMain() {\n		const sched = globalThis.scheduler;\n		if (sched?.yield) return sched.yield();\n		return new Promise((r) => setTimeout(r, 0));\n	}\n	/** 分片扫描:边扫边回报进度,可被 signal 中断;主线程与 Worker 都调用它 */\n	async function scanText(text, query, o = {}) {\n		const offsets = [];\n		const lens = [];\n		if (!text || !query) return {\n			offsets,\n			lens\n		};\n		let re = null;\n		if (o.regex) try {\n			re = new RegExp(query, o.ignoreCase ? \"gi\" : \"g\");\n		} catch (e) {\n			throw new Error(`正则无效:${e instanceof Error ? e.message : String(e)}`);\n		}\n		const lower = !!o.ignoreCase && !o.regex;\n		const hay = lower ? text.toLowerCase() : text;\n		const needle = lower ? query.toLowerCase() : query;\n		const maxHits = o.maxHits ?? 1e3;\n		const chunk = o.chunk ?? 1e6;\n		let pos = 0;\n		while (pos < text.length) {\n			if (o.signal?.aborted) throw new ScanAbortedError();\n			const to = Math.min(pos + chunk, text.length);\n			pos = scanWindow(hay, needle, re, pos, to, !!o.word, maxHits, o.accept, offsets, lens);\n			o.onProgress?.(Math.min(pos, text.length), text.length);\n			if (offsets.length >= maxHits) break;\n			await yieldToMain();\n		}\n		return {\n			offsets,\n			lens\n		};\n	}\n	// src/ui/jsonIndex.ts\n	/** keys 数组里\"无键\"(数组元素 / 根)的哨兵 */\n	const NO_KEY = 0xffffffff;\n	var JsonIndexError = class extends Error {\n		/** 出错位置的字符偏移 */\n		offset;\n		constructor(message, offset) {\n			super(`${message}(偏移 ${offset})`);\n			this.offset = offset;\n		}\n	};\n	const isWs = (c) => c === 32 || c === 9 || c === 10 || c === 13;\n	const isDigit = (c) => c >= 48 && c <= 57;\n	/** 从开引号扫到闭引号之后,处理反斜杠转义 */\n	function scanString(text, i, n) {\n		let j = i + 1;\n		while (j < n) {\n			const c = text.charCodeAt(j);\n			if (c === 92) j += 2;\n			else if (c === 34) return j + 1;\n			else j++;\n		}\n		throw new JsonIndexError(\"字符串未闭合\", i);\n	}\n	function scanNumber(text, i, n) {\n		let j = i;\n		if (text.charCodeAt(j) === 45) j++;\n		let digits = 0;\n		while (j < n && isDigit(text.charCodeAt(j))) {\n			j++;\n			digits++;\n		}\n		if (!digits) throw new JsonIndexError(\"数字格式错误\", i);\n		if (j < n && text.charCodeAt(j) === 46) {\n			j++;\n			while (j < n && isDigit(text.charCodeAt(j))) j++;\n		}\n		if (j < n && (text.charCodeAt(j) === 101 || text.charCodeAt(j) === 69)) {\n			j++;\n			if (j < n && (text.charCodeAt(j) === 43 || text.charCodeAt(j) === 45)) j++;\n			let e = 0;\n			while (j < n && isDigit(text.charCodeAt(j))) {\n				j++;\n				e++;\n			}\n			if (!e) throw new JsonIndexError(\"数字格式错误\", i);\n		}\n		return j;\n	}\n	/** 顺序扫描构建索引;每处理 chunk 字符让出一次主线程,可中断 */\n	async function buildJsonIndex(text, o = {}) {\n		const n = text.length;\n		const starts = [];\n		const ends = [];\n		const parents = [];\n		const keys = [];\n		const ords = [];\n		const kinds = [];\n		const firstChild = [];\n		const nextSibling = [];\n		const keyStarts = [];\n		const keyEnds = [];\n		const stack = [];\n		const chunk = o.chunk ?? 1e6;\n		let nextYield = chunk;\n		function push(start, end, parent, key, ord, kind) {\n			const id = starts.length;\n			starts.push(start);\n			ends.push(end);\n			parents.push(parent ? parent.node : -1);\n			keys.push(key);\n			ords.push(ord);\n			kinds.push(kind);\n			firstChild.push(-1);\n			nextSibling.push(-1);\n			if (parent) {\n				if (parent.lastChild === -1) firstChild[parent.node] = id;\n				else nextSibling[parent.lastChild] = id;\n				parent.lastChild = id;\n			}\n			return id;\n		}\n		/** 解析一个值,返回值结束后的偏移 */\n		function parseValue(i, parent, key, ord) {\n			const c = text.charCodeAt(i);\n			if (c === 123 || c === 91) {\n				const node = push(i, i + 1, parent, key, ord, c === 123 ? 0 : 1);\n				stack.push({\n					node,\n					isObject: c === 123,\n					pendingValue: false,\n					pendingKey: NO_KEY,\n					childCount: 0,\n					lastChild: -1,\n					allowComma: false\n				});\n				return i + 1;\n			}\n			let end;\n			let kind;\n			if (c === 34) {\n				end = scanString(text, i, n);\n				kind = 2;\n			} else if (c === 45 || isDigit(c)) {\n				end = scanNumber(text, i, n);\n				kind = 3;\n			} else if (text.startsWith(\"true\", i) || text.startsWith(\"null\", i)) {\n				end = i + 4;\n				kind = 4;\n			} else if (text.startsWith(\"false\", i)) {\n				end = i + 5;\n				kind = 4;\n			} else throw new JsonIndexError(\"非法字符\", i);\n			push(i, end, parent, key, ord, kind);\n			return end;\n		}\n		let i = 0;\n		while (i < n) {\n			if (i >= nextYield) {\n				if (o.signal?.aborted) throw new ScanAbortedError();\n				o.onProgress?.(i, n);\n				await yieldToMain();\n				nextYield = i + chunk;\n			}\n			while (i < n && isWs(text.charCodeAt(i))) i++;\n			if (i >= n) break;\n			const top = stack[stack.length - 1];\n			if (!top) {\n				i = parseValue(i, null, NO_KEY, 0);\n				if (stack.length) continue;\n				while (i < n && isWs(text.charCodeAt(i))) i++;\n				if (i < n) throw new JsonIndexError(\"根值之后有多余内容\", i);\n				break;\n			}\n			const c = text.charCodeAt(i);\n			if (c === (top.isObject ? 125 : 93)) {\n				if (top.isObject && top.pendingValue) throw new JsonIndexError(\"对象成员缺少值\", i);\n				if (top.childCount > 0 && !top.allowComma) throw new JsonIndexError(\"末尾多余逗号\", i);\n				ends[top.node] = i + 1;\n				stack.pop();\n				i++;\n				continue;\n			}\n			if (c === 44) {\n				if (!top.allowComma) throw new JsonIndexError(\"逗号位置错误\", i);\n				i++;\n				top.allowComma = false;\n				continue;\n			}\n			if (top.isObject) {\n				if (top.pendingValue) {\n					i = parseValue(i, top, top.pendingKey, top.childCount);\n					top.childCount++;\n					top.pendingValue = false;\n					top.allowComma = true;\n				} else {\n					if (c !== 34) throw new JsonIndexError(\"对象键必须是字符串\", i);\n					const keyStart = i;\n					let j = scanString(text, i, n);\n					while (j < n && isWs(text.charCodeAt(j))) j++;\n					if (text.charCodeAt(j) !== 58) throw new JsonIndexError(\"对象键之后缺少冒号\", j);\n					top.pendingKey = keyStart;\n					top.pendingValue = true;\n					keyStarts.push(keyStart);\n					keyEnds.push(j);\n					i = j + 1;\n				}\n			} else {\n				i = parseValue(i, top, NO_KEY, top.childCount);\n				top.childCount++;\n				top.allowComma = true;\n			}\n		}\n		if (stack.length) throw new JsonIndexError(\"容器未闭合\", starts[stack[stack.length - 1].node]);\n		if (!starts.length) throw new JsonIndexError(\"内容为空\", 0);\n		o.onProgress?.(n, n);\n		return {\n			count: starts.length,\n			starts: Uint32Array.from(starts),\n			ends: Uint32Array.from(ends),\n			parents: Int32Array.from(parents),\n			keys: Uint32Array.from(keys),\n			ords: Uint32Array.from(ords),\n			kinds: Uint8Array.from(kinds),\n			firstChild: Int32Array.from(firstChild),\n			nextSibling: Int32Array.from(nextSibling),\n			keyStarts: Uint32Array.from(keyStarts),\n			keyEnds: Uint32Array.from(keyEnds)\n		};\n	}\n	// src/ui/search.worker.ts\n	const post = (msg, transfer = []) => {\n		self.postMessage(msg, transfer);\n	};\n	const jobs = /* @__PURE__ */ new Map();\n	let seq = 0;\n	self.addEventListener(\"message\", (e) => {\n		const req = e.data;\n		if (req.type === \"abort\") {\n			jobs.get(req.id)?.abort();\n			jobs.delete(req.id);\n			return;\n		}\n		const id = req.id ?? ++seq;\n		const ctl = new AbortController();\n		jobs.set(id, ctl);\n		const progress = (d, t) => post({\n			id,\n			type: \"progress\",\n			p: t ? d / t : 1\n		});\n		(async () => {\n			try {\n				if (req.type === \"scan\") {\n					const r = await scanText(req.text ?? \"\", req.query ?? \"\", {\n						ignoreCase: req.ignoreCase,\n						regex: req.regex,\n						word: req.word,\n						maxHits: req.maxHits,\n						signal: ctl.signal,\n						onProgress: progress\n					});\n					post({\n						id,\n						type: \"done\",\n						offsets: r.offsets,\n						lens: r.lens\n					});\n				} else {\n					const idx = await buildJsonIndex(req.text ?? \"\", {\n						signal: ctl.signal,\n						onProgress: progress\n					});\n					const buffers = Object.values(idx).filter((v) => ArrayBuffer.isView(v)).map((v) => v.buffer);\n					post({\n						id,\n						type: \"done\",\n						idx\n					}, buffers);\n				}\n			} catch (err) {\n				post({\n					id,\n					type: \"error\",\n					aborted: err instanceof ScanAbortedError,\n					error: err instanceof Error ? err.message : String(err)\n				});\n			} finally {\n				jobs.delete(id);\n			}\n		})();\n	});\n})();\n";
+	var blob = typeof self !== "undefined" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", jsContent], { type: "text/javascript;charset=utf-8" });
+	function WorkerWrapper(options) {
+		let objURL;
+		try {
+			objURL = blob && (self.URL || self.webkitURL).createObjectURL(blob);
+			if (!objURL) throw "";
+			const worker = new Worker(objURL, { name: options?.name });
+			worker.addEventListener("error", () => {
+				(self.URL || self.webkitURL).revokeObjectURL(objURL);
+			});
+			return worker;
+		} catch (e) {
+			return new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(jsContent), { name: options?.name });
+		}
+	}
+	var JsonKind = function(JsonKind) {
+		JsonKind[JsonKind["Object"] = 0] = "Object";
+		JsonKind[JsonKind["Array"] = 1] = "Array";
+		JsonKind[JsonKind["String"] = 2] = "String";
+		JsonKind[JsonKind["Number"] = 3] = "Number";
+		JsonKind[JsonKind["Literal"] = 4] = "Literal";
+		return JsonKind;
+	}({});
+	var NO_KEY = 0xffffffff;
+	var JsonIndexError = class extends Error {
+		offset;
+		constructor(message, offset) {
+			super(`${message}(偏移 ${offset})`);
+			this.offset = offset;
+		}
+	};
+	var isWs = (c) => c === 32 || c === 9 || c === 10 || c === 13;
+	var isDigit = (c) => c >= 48 && c <= 57;
+	function scanString(text, i, n) {
+		let j = i + 1;
+		while (j < n) {
+			const c = text.charCodeAt(j);
+			if (c === 92) j += 2;
+			else if (c === 34) return j + 1;
+			else j++;
+		}
+		throw new JsonIndexError("字符串未闭合", i);
+	}
+	function scanNumber(text, i, n) {
+		let j = i;
+		if (text.charCodeAt(j) === 45) j++;
+		let digits = 0;
+		while (j < n && isDigit(text.charCodeAt(j))) {
+			j++;
+			digits++;
+		}
+		if (!digits) throw new JsonIndexError("数字格式错误", i);
+		if (j < n && text.charCodeAt(j) === 46) {
+			j++;
+			while (j < n && isDigit(text.charCodeAt(j))) j++;
+		}
+		if (j < n && (text.charCodeAt(j) === 101 || text.charCodeAt(j) === 69)) {
+			j++;
+			if (j < n && (text.charCodeAt(j) === 43 || text.charCodeAt(j) === 45)) j++;
+			let e = 0;
+			while (j < n && isDigit(text.charCodeAt(j))) {
+				j++;
+				e++;
+			}
+			if (!e) throw new JsonIndexError("数字格式错误", i);
+		}
+		return j;
+	}
+	async function buildJsonIndex(text, o = {}) {
+		const n = text.length;
+		const starts = [];
+		const ends = [];
+		const parents = [];
+		const keys = [];
+		const ords = [];
+		const kinds = [];
+		const firstChild = [];
+		const nextSibling = [];
+		const keyStarts = [];
+		const keyEnds = [];
+		const stack = [];
+		const chunk = o.chunk ?? 1e6;
+		let nextYield = chunk;
+		function push(start, end, parent, key, ord, kind) {
+			const id = starts.length;
+			starts.push(start);
+			ends.push(end);
+			parents.push(parent ? parent.node : -1);
+			keys.push(key);
+			ords.push(ord);
+			kinds.push(kind);
+			firstChild.push(-1);
+			nextSibling.push(-1);
+			if (parent) {
+				if (parent.lastChild === -1) firstChild[parent.node] = id;
+				else nextSibling[parent.lastChild] = id;
+				parent.lastChild = id;
+			}
+			return id;
+		}
+		function parseValue(i, parent, key, ord) {
+			const c = text.charCodeAt(i);
+			if (c === 123 || c === 91) {
+				const node = push(i, i + 1, parent, key, ord, c === 123 ? 0 : 1);
+				stack.push({
+					node,
+					isObject: c === 123,
+					pendingValue: false,
+					pendingKey: NO_KEY,
+					childCount: 0,
+					lastChild: -1,
+					allowComma: false
+				});
+				return i + 1;
+			}
+			let end;
+			let kind;
+			if (c === 34) {
+				end = scanString(text, i, n);
+				kind = 2;
+			} else if (c === 45 || isDigit(c)) {
+				end = scanNumber(text, i, n);
+				kind = 3;
+			} else if (text.startsWith("true", i) || text.startsWith("null", i)) {
+				end = i + 4;
+				kind = 4;
+			} else if (text.startsWith("false", i)) {
+				end = i + 5;
+				kind = 4;
+			} else throw new JsonIndexError("非法字符", i);
+			push(i, end, parent, key, ord, kind);
+			return end;
+		}
+		let i = 0;
+		while (i < n) {
+			if (i >= nextYield) {
+				if (o.signal?.aborted) throw new ScanAbortedError();
+				o.onProgress?.(i, n);
+				await yieldToMain();
+				nextYield = i + chunk;
+			}
+			while (i < n && isWs(text.charCodeAt(i))) i++;
+			if (i >= n) break;
+			const top = stack[stack.length - 1];
+			if (!top) {
+				i = parseValue(i, null, NO_KEY, 0);
+				if (stack.length) continue;
+				while (i < n && isWs(text.charCodeAt(i))) i++;
+				if (i < n) throw new JsonIndexError("根值之后有多余内容", i);
+				break;
+			}
+			const c = text.charCodeAt(i);
+			if (c === (top.isObject ? 125 : 93)) {
+				if (top.isObject && top.pendingValue) throw new JsonIndexError("对象成员缺少值", i);
+				if (top.childCount > 0 && !top.allowComma) throw new JsonIndexError("末尾多余逗号", i);
+				ends[top.node] = i + 1;
+				stack.pop();
+				i++;
+				continue;
+			}
+			if (c === 44) {
+				if (!top.allowComma) throw new JsonIndexError("逗号位置错误", i);
+				i++;
+				top.allowComma = false;
+				continue;
+			}
+			if (top.isObject) {
+				if (top.pendingValue) {
+					i = parseValue(i, top, top.pendingKey, top.childCount);
+					top.childCount++;
+					top.pendingValue = false;
+					top.allowComma = true;
+				} else {
+					if (c !== 34) throw new JsonIndexError("对象键必须是字符串", i);
+					const keyStart = i;
+					let j = scanString(text, i, n);
+					while (j < n && isWs(text.charCodeAt(j))) j++;
+					if (text.charCodeAt(j) !== 58) throw new JsonIndexError("对象键之后缺少冒号", j);
+					top.pendingKey = keyStart;
+					top.pendingValue = true;
+					keyStarts.push(keyStart);
+					keyEnds.push(j);
+					i = j + 1;
+				}
+			} else {
+				i = parseValue(i, top, NO_KEY, top.childCount);
+				top.childCount++;
+				top.allowComma = true;
+			}
+		}
+		if (stack.length) throw new JsonIndexError("容器未闭合", starts[stack[stack.length - 1].node]);
+		if (!starts.length) throw new JsonIndexError("内容为空", 0);
+		o.onProgress?.(n, n);
+		return {
+			count: starts.length,
+			starts: Uint32Array.from(starts),
+			ends: Uint32Array.from(ends),
+			parents: Int32Array.from(parents),
+			keys: Uint32Array.from(keys),
+			ords: Uint32Array.from(ords),
+			kinds: Uint8Array.from(kinds),
+			firstChild: Int32Array.from(firstChild),
+			nextSibling: Int32Array.from(nextSibling),
+			keyStarts: Uint32Array.from(keyStarts),
+			keyEnds: Uint32Array.from(keyEnds)
+		};
+	}
+	function isInKey(idx, offset) {
+		const k = floorIndex(idx.keyStarts, offset);
+		return k !== -1 && offset < idx.keyEnds[k];
+	}
+	function nodeAt(idx, offset) {
+		let k = floorIndex(idx.starts, offset);
+		while (k !== -1 && offset >= idx.ends[k]) k = idx.parents[k];
+		return k;
+	}
+	function makeScopeFilter(idx) {
+		return (offset, _length, scope) => {
+			if (scope === "all") return true;
+			const inKey = isInKey(idx, offset);
+			return scope === "key" ? inKey : !inKey && nodeAt(idx, offset) !== -1;
+		};
+	}
+	function keyText(idx, text, node) {
+		const k = idx.keys[node];
+		if (k === 0xffffffff) return "";
+		const end = scanString(text, k, text.length);
+		const raw = text.slice(k, end);
+		return raw.includes("\\") ? JSON.parse(raw) : raw.slice(1, -1);
+	}
+	var IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+	function pathOf(idx, text, node) {
+		const segs = [];
+		for (let i = node; i >= 0 && idx.parents[i] !== -1; i = idx.parents[i]) {
+			const p = idx.parents[i];
+			if (idx.kinds[p] === 1) segs.unshift(`[${idx.ords[i]}]`);
+			else {
+				const key = keyText(idx, text, i);
+				segs.unshift(IDENT_RE.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`);
+			}
+		}
+		return `$${segs.join("")}`;
+	}
+	function childCount(idx, node) {
+		let c = 0;
+		for (let k = idx.firstChild[node]; k !== -1; k = idx.nextSibling[k]) c++;
+		return c;
+	}
+	function childrenRange(idx, node, from, to) {
+		const out = [];
+		let k = idx.firstChild[node];
+		for (let i = 0; k !== -1 && i < to; i++, k = idx.nextSibling[k]) if (i >= from) out.push(k);
+		return out;
+	}
+	var WorkerUnavailableError = class extends Error {
+		constructor() {
+			super("worker unavailable");
+			this.name = "WorkerUnavailableError";
+		}
+	};
+	var worker;
+	var seq = 0;
+	var pending = new Map();
+	function failAll(e) {
+		for (const p of pending.values()) p.reject(e);
+		pending.clear();
+	}
+	function getWorker() {
+		if (worker !== void 0) return worker;
+		try {
+			const w = new WorkerWrapper();
+			w.onmessage = (e) => {
+				const m = e.data;
+				const p = pending.get(m.id);
+				if (!p) return;
+				if (m.type === "progress") {
+					p.onProgress?.(m.p ?? 0);
+					return;
+				}
+				pending.delete(m.id);
+				if (m.type === "done") p.resolve({
+					offsets: m.offsets,
+					lens: m.lens,
+					idx: m.idx
+				});
+				else p.reject(m.aborted ? new ScanAbortedError() : new Error(m.error ?? "worker error"));
+			};
+			w.onerror = (ev) => {
+				ev.preventDefault();
+				w.terminate();
+				worker = null;
+				failAll(new WorkerUnavailableError());
+			};
+			worker = w;
+		} catch {
+			worker = null;
+		}
+		return worker;
+	}
+	function call(type, payload, onProgress) {
+		const w = getWorker();
+		const id = ++seq;
+		if (!w) return {
+			id,
+			promise: Promise.reject(new WorkerUnavailableError())
+		};
+		return {
+			id,
+			promise: new Promise((resolve, reject) => {
+				pending.set(id, {
+					resolve,
+					reject,
+					onProgress
+				});
+				w.postMessage({
+					id,
+					type,
+					...payload
+				});
+			})
+		};
+	}
+	function abort(id) {
+		if (worker) worker.postMessage({
+			id,
+			type: "abort"
+		});
+	}
+	async function scanAnywhere(text, query, o = {}) {
+		const progress = (p) => o.onProgress?.(p * text.length, text.length);
+		if (!o.accept) try {
+			const { id, promise } = call("scan", {
+				text,
+				query,
+				ignoreCase: o.ignoreCase,
+				regex: o.regex,
+				word: o.word,
+				maxHits: o.maxHits
+			}, progress);
+			o.signal?.addEventListener("abort", () => abort(id), { once: true });
+			const r = await promise;
+			return {
+				offsets: r.offsets ?? [],
+				lens: r.lens ?? []
+			};
+		} catch (e) {
+			if (e instanceof ScanAbortedError) throw e;
+		}
+		return scanText(text, query, o);
+	}
+	async function buildIndexAnywhere(text, o = {}) {
+		const progress = (p) => o.onProgress?.(p * text.length, text.length);
+		try {
+			const { id, promise } = call("index", { text }, progress);
+			o.signal?.addEventListener("abort", () => abort(id), { once: true });
+			const r = await promise;
+			if (r.idx) return r.idx;
+			throw new WorkerUnavailableError();
+		} catch (e) {
+			if (e instanceof ScanAbortedError) throw e;
+			if (e instanceof WorkerUnavailableError) return buildJsonIndex(text, o);
+			throw e;
+		}
+	}
+	var searchDemand = ref(0);
+	function requestBodySearch() {
+		searchDemand.value++;
+	}
+	function useBodySearch(body, resetKey, scopeFilter, available) {
+		const s = reactive({
+			open: false,
+			query: "",
+			ignoreCase: false,
+			regex: false,
+			word: false,
+			scope: "all",
+			offsets: [],
+			lens: [],
+			scanning: false,
+			progress: 0,
+			elapsedMs: 0,
+			active: -1,
+			error: "",
+			reachedMax: false,
+			showList: true
+		});
+		let controller = null;
+		let timer;
+		let gen = 0;
+		const total = computed(() => s.offsets.length);
+		const activeOffset = computed(() => s.active >= 0 && s.active < s.offsets.length ? s.offsets[s.active] : null);
+		const canScope = computed(() => scopeFilter.value != null);
+		function stop() {
+			controller?.abort();
+			controller = null;
+		}
+		async function run() {
+			clearTimeout(timer);
+			stop();
+			const myGen = ++gen;
+			s.offsets = [];
+			s.lens = [];
+			s.active = -1;
+			s.error = "";
+			s.reachedMax = false;
+			const text = body.value;
+			const q = s.query;
+			if (!text || !q) {
+				s.scanning = false;
+				s.progress = 0;
+				return;
+			}
+			if (s.scope !== "all" && !canScope.value) s.scope = "all";
+			const filter = scopeFilter.value;
+			const accept = s.scope !== "all" && filter ? (off, len) => filter(off, len, s.scope) : void 0;
+			controller = new AbortController();
+			const t0 = performance.now();
+			s.scanning = true;
+			s.progress = 0;
+			try {
+				const r = await scanAnywhere(text, q, {
+					ignoreCase: s.ignoreCase,
+					regex: s.regex,
+					word: s.word,
+					maxHits: MAX_HITS,
+					signal: controller.signal,
+					accept,
+					onProgress: (done, tot) => {
+						if (myGen === gen) s.progress = tot ? done / tot : 1;
+					}
+				});
+				if (myGen !== gen) return;
+				s.offsets = r.offsets;
+				s.lens = r.lens;
+				s.reachedMax = r.offsets.length >= MAX_HITS;
+				s.active = r.offsets.length ? 0 : -1;
+			} catch (e) {
+				if (e instanceof ScanAbortedError) return;
+				if (myGen === gen) s.error = e instanceof Error ? e.message : String(e);
+			} finally {
+				if (myGen === gen) {
+					s.scanning = false;
+					s.progress = 1;
+					s.elapsedMs = Math.round(performance.now() - t0);
+				}
+			}
+		}
+		function schedule() {
+			clearTimeout(timer);
+			timer = setTimeout(run, 200);
+		}
+		function next() {
+			if (!total.value) return;
+			s.active = (s.active + 1) % total.value;
+		}
+		function prev() {
+			if (!total.value) return;
+			s.active = (s.active - 1 + total.value) % total.value;
+		}
+		function open() {
+			s.open = true;
+		}
+		function close() {
+			s.open = false;
+			stop();
+			++gen;
+			clearTimeout(timer);
+			s.scanning = false;
+			s.offsets = [];
+			s.lens = [];
+			s.active = -1;
+			s.error = "";
+		}
+		watch(() => [
+			s.query,
+			s.ignoreCase,
+			s.regex,
+			s.word,
+			s.scope
+		], schedule);
+		watch(resetKey, () => {
+			stop();
+			++gen;
+			clearTimeout(timer);
+			s.offsets = [];
+			s.lens = [];
+			s.active = -1;
+			s.scanning = false;
+			s.progress = 0;
+			s.error = "";
+			s.reachedMax = false;
+			s.elapsedMs = 0;
+			if (s.open && s.query) schedule();
+		});
+		watch(searchDemand, () => {
+			if (available.value) s.open = true;
+		});
+		onBeforeUnmount(() => {
+			stop();
+			clearTimeout(timer);
+		});
+		return {
+			s,
+			total,
+			activeOffset,
+			canScope,
+			run,
+			next,
+			prev,
+			open,
+			close
+		};
+	}
+	var _hoisted_1$6 = {
+		key: 0,
+		class: "py-8 text-center text-sp-faint"
+	};
+	var _hoisted_2$6 = { class: "w-[7ch] shrink-0 pr-2 text-right text-sp-ghost select-none" };
+	var _hoisted_3$5 = {
+		class: "min-w-0 overflow-hidden whitespace-pre",
+		style: { "tab-size": "2" }
+	};
+	var _hoisted_4$5 = {
+		"aria-hidden": "true",
+		class: "pointer-events-none absolute top-0 left-0 w-0 overflow-hidden opacity-0"
+	};
+	var LINE_H = 18;
+	var OVERSCAN = 8;
+	var GUTTER = 7;
+	var HIT = "rounded-[2px] bg-sp-warn/35 text-sp-fg";
+	var HIT_ACTIVE = "rounded-[2px] bg-sp-accent-solid text-sp-on-accent";
+	var RawView_default = defineComponent({
+		name: "RawView",
+		__name: "RawView",
+		props: {
+			text: {},
+			hits: {},
+			lens: {},
+			active: {}
+		},
+		setup(__props) {
+			const props = __props;
+			const scroller = ref(null);
+			const meter = ref(null);
+			const scrollTop = ref(0);
+			const viewH = ref(400);
+			const charsPerLine = ref(160);
+			let resizeOb = null;
+			let measureTimer;
+			function measure() {
+				const el = scroller.value;
+				const m = meter.value;
+				if (!el || !m) return;
+				const charW = m.getBoundingClientRect().width / 100 || 7.2;
+				const usable = el.clientWidth - GUTTER * charW - 24;
+				charsPerLine.value = Math.max(20, Math.floor(usable / charW) - 2);
+				viewH.value = el.clientHeight || 400;
+			}
+			let rafPending = false;
+			function onScroll(e) {
+				if (rafPending) return;
+				rafPending = true;
+				requestAnimationFrame(() => {
+					rafPending = false;
+					scrollTop.value = e.target.scrollTop;
+				});
+			}
+			onMounted(() => {
+				measure();
+				resizeOb = new ResizeObserver(() => {
+					clearTimeout(measureTimer);
+					measureTimer = setTimeout(measure, 150);
+				});
+				if (scroller.value) resizeOb.observe(scroller.value);
+			});
+			onBeforeUnmount(() => {
+				resizeOb?.disconnect();
+				clearTimeout(measureTimer);
+			});
+			const lines = computed(() => buildVisualLines(props.text, charsPerLine.value));
+			const total = computed(() => lines.value.length - 1);
+			const first = computed(() => Math.max(0, Math.floor(scrollTop.value / LINE_H) - OVERSCAN));
+			const last = computed(() => Math.min(total.value, Math.ceil((scrollTop.value + viewH.value) / LINE_H) + OVERSCAN));
+			function segments(start, end) {
+				const segs = [];
+				const { hits, lens, text } = props;
+				if (!hits.length || end <= start) {
+					if (end > start) segs.push({
+						t: text.slice(start, end),
+						k: -1
+					});
+					return segs;
+				}
+				let k = lowerBound(hits, start);
+				if (k > 0) k--;
+				let cur = start;
+				for (; k < hits.length && hits[k] < end; k++) {
+					const h = hits[k];
+					const he = h + (lens[k] ?? 0);
+					if (he <= start) continue;
+					const hs = Math.max(h, start);
+					const heClamped = Math.min(he, end);
+					if (hs > cur) segs.push({
+						t: text.slice(cur, hs),
+						k: -1
+					});
+					segs.push({
+						t: text.slice(hs, heClamped),
+						k
+					});
+					cur = heClamped;
+				}
+				if (cur < end) segs.push({
+					t: text.slice(cur, end),
+					k: -1
+				});
+				return segs;
+			}
+			const rows = computed(() => {
+				const ls = lines.value;
+				const out = [];
+				for (let i = first.value; i < last.value; i++) {
+					const start = ls[i];
+					let end = ls[i + 1];
+					if (end > start && props.text.charCodeAt(end - 1) === 10) {
+						end--;
+						if (end > start && props.text.charCodeAt(end - 1) === 13) end--;
+					}
+					out.push({
+						n: i,
+						segs: segments(start, end)
+					});
+				}
+				return out;
+			});
+			watch(() => props.text, async () => {
+				await nextTick();
+				scroller.value?.scrollTo({ top: 0 });
+			});
+			watch(() => [
+				props.active,
+				props.hits,
+				props.text
+			], async () => {
+				if (props.active < 0 || props.active >= props.hits.length) return;
+				await nextTick();
+				const el = scroller.value;
+				if (!el) return;
+				const ln = floorIndex(lines.value, props.hits[props.active]);
+				if (ln < 0) return;
+				const top = ln * LINE_H;
+				if (top < el.scrollTop || top + LINE_H > el.scrollTop + el.clientHeight) el.scrollTo({ top: Math.max(0, top - el.clientHeight / 2) });
+			}, { immediate: true });
+			return (_ctx, _cache) => {
+				return openBlock(), createElementBlock("div", {
+					ref_key: "scroller",
+					ref: scroller,
+					class: "sp-scroll relative min-h-0 flex-1 overflow-auto px-3 font-mono text-xs text-sp-body",
+					onScrollPassive: onScroll
+				}, [!__props.text ? (openBlock(), createElementBlock("div", _hoisted_1$6, "(空响应体)")) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [
+					createBaseVNode("div", { style: normalizeStyle({ height: `${first.value * LINE_H}px` }) }, null, 4),
+					(openBlock(true), createElementBlock(Fragment, null, renderList(rows.value, (r) => {
+						return openBlock(), createElementBlock("div", {
+							key: r.n,
+							class: "flex items-start",
+							style: normalizeStyle({
+								height: `${LINE_H}px`,
+								lineHeight: `${LINE_H}px`
+							})
+						}, [createBaseVNode("span", _hoisted_2$6, toDisplayString(r.n + 1), 1), createBaseVNode("span", _hoisted_3$5, [(openBlock(true), createElementBlock(Fragment, null, renderList(r.segs, (sg, j) => {
+							return openBlock(), createElementBlock(Fragment, { key: j }, [sg.k >= 0 ? (openBlock(), createElementBlock("mark", {
+								key: 0,
+								class: normalizeClass(sg.k === __props.active ? HIT_ACTIVE : HIT)
+							}, toDisplayString(sg.t), 3)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode(toDisplayString(sg.t), 1)], 64))], 64);
+						}), 128))])], 4);
+					}), 128)),
+					createBaseVNode("div", { style: normalizeStyle({ height: `${Math.max(0, total.value - last.value) * LINE_H}px` }) }, null, 4)
+				], 64)), createBaseVNode("span", _hoisted_4$5, [createBaseVNode("span", {
+					ref_key: "meter",
+					ref: meter,
+					class: "whitespace-nowrap"
+				}, toDisplayString("x".repeat(100)), 513)])], 544);
+			};
+		}
+	});
+	var _hoisted_1$5 = { class: "sp-scroll max-h-48 shrink-0 overflow-auto border-b border-sp-border bg-sp-bg" };
+	var _hoisted_2$5 = ["title", "onClick"];
+	var _hoisted_3$4 = { class: "w-8 shrink-0 text-right text-sp-ghost" };
+	var _hoisted_4$4 = { class: "max-w-[40%] shrink-0 truncate text-sp-info" };
+	var _hoisted_5$4 = { class: "min-w-0 flex-1 truncate text-sp-faint" };
+	var _hoisted_6$4 = { class: "rounded-[2px] bg-sp-warn/35 text-sp-fg" };
+	var _hoisted_7$4 = ["onClick"];
+	var _hoisted_8$3 = {
+		key: 0,
+		class: "px-3 py-1 text-[11px] text-sp-faint"
+	};
+	var LIMIT = 200;
+	var HitList_default = defineComponent({
+		name: "HitList",
+		__name: "HitList",
+		props: {
+			idx: {},
+			text: {},
+			hits: {},
+			lens: {},
+			active: {}
+		},
+		emits: ["select", "locate"],
+		setup(__props, { emit: __emit }) {
+			const props = __props;
+			const emit = __emit;
+			const items = computed(() => {
+				const out = [];
+				const n = Math.min(props.hits.length, LIMIT);
+				for (let i = 0; i < n; i++) {
+					const off = props.hits[i];
+					const len = props.lens[i] ?? 0;
+					const node = nodeAt(props.idx, off);
+					out.push({
+						i,
+						path: node === -1 ? "$" : pathOf(props.idx, props.text, node),
+						pre: props.text.slice(Math.max(0, off - 30), off),
+						hit: props.text.slice(off, off + Math.min(len, 120)),
+						post: props.text.slice(off + len, off + len + 30)
+					});
+				}
+				return out;
+			});
+			return (_ctx, _cache) => {
+				return openBlock(), createElementBlock("div", _hoisted_1$5, [(openBlock(true), createElementBlock(Fragment, null, renderList(items.value, (it) => {
+					return openBlock(), createElementBlock("div", {
+						key: it.i,
+						class: normalizeClass(["flex cursor-pointer items-center gap-2 px-3 py-0.5 font-mono text-[11px] hover:bg-sp-hover", it.i === __props.active ? "bg-sp-accent/15" : ""]),
+						title: it.path,
+						onClick: ($event) => emit("select", it.i)
+					}, [
+						createBaseVNode("span", _hoisted_3$4, toDisplayString(it.i + 1), 1),
+						createBaseVNode("span", _hoisted_4$4, toDisplayString(it.path), 1),
+						createBaseVNode("span", _hoisted_5$4, [
+							createBaseVNode("span", null, toDisplayString(it.pre), 1),
+							createBaseVNode("span", _hoisted_6$4, toDisplayString(it.hit), 1),
+							createBaseVNode("span", null, toDisplayString(it.hit.length >= 120 ? "…" : it.post), 1)
+						]),
+						createBaseVNode("button", {
+							class: "shrink-0 rounded px-1 text-sp-muted hover:bg-sp-hover hover:text-sp-fg",
+							title: "在 JSON 树中定位",
+							onClick: withModifiers(($event) => emit("locate", it.i), ["stop"])
+						}, "树", 8, _hoisted_7$4)
+					], 10, _hoisted_2$5);
+				}), 128)), __props.hits.length > LIMIT ? (openBlock(), createElementBlock("div", _hoisted_8$3, "仅列出前 " + toDisplayString(LIMIT) + " 条,共 " + toDisplayString(__props.hits.length) + " 处;用 Enter / ↑↓ 逐个跳转", 1)) : createCommentVNode("", true)]);
+			};
+		}
+	});
 	var _hoisted_1$4 = { key: 0 };
-	var _hoisted_2$4 = { class: "font-mono text-xs text-sp-faint" };
-	var _hoisted_3$3 = { class: "font-mono text-[11px] text-sp-ghost" };
-	var _hoisted_4$3 = { class: "font-mono text-xs text-sp-faint" };
-	var _hoisted_5$3 = {
+	var _hoisted_2$4 = ["data-node"];
+	var _hoisted_3$3 = { class: "font-mono text-xs text-sp-faint" };
+	var _hoisted_4$3 = { class: "font-mono text-[11px] text-sp-ghost" };
+	var _hoisted_5$3 = { class: "font-mono text-xs text-sp-faint" };
+	var _hoisted_6$3 = ["title"];
+	var _hoisted_7$3 = {
 		key: 0,
 		class: "ml-4 border-l border-sp-border pl-3"
 	};
-	var _hoisted_6$3 = { class: "min-w-0 break-all font-mono text-xs text-sp-ok" };
-	var _hoisted_7$3 = {
-		key: 2,
-		class: "font-mono text-xs text-sp-warn"
-	};
-	var _hoisted_8$2 = {
-		key: 3,
-		class: "font-mono text-xs text-sp-bool"
-	};
-	var _hoisted_9$2 = {
-		key: 4,
-		class: "font-mono text-xs text-sp-err"
-	};
-	var _hoisted_10$2 = { class: "flex max-h-[80vh] w-full max-w-3xl flex-col rounded-xl bg-sp-elev shadow-2xl shadow-black/60 ring-1 ring-sp-border" };
-	var _hoisted_11$2 = { class: "flex items-center justify-between border-b border-sp-border px-4 py-2.5" };
-	var _hoisted_12$2 = { class: "font-mono text-xs font-semibold text-sp-fg" };
-	var _hoisted_13$2 = { class: "flex items-center gap-2" };
-	var _hoisted_14$2 = { class: "sp-scroll flex-1 overflow-auto p-4 font-mono text-xs break-all whitespace-pre-wrap text-sp-body" };
-	var _hoisted_15$2 = {
+	var _hoisted_8$2 = ["data-node"];
+	var _hoisted_9$2 = { class: "flex max-h-[80vh] w-full max-w-3xl flex-col rounded-xl bg-sp-elev shadow-2xl shadow-black/60 ring-1 ring-sp-border" };
+	var _hoisted_10$2 = { class: "flex items-center justify-between border-b border-sp-border px-4 py-2.5" };
+	var _hoisted_11$2 = { class: "font-mono text-xs font-semibold text-sp-fg" };
+	var _hoisted_12$2 = { class: "flex items-center gap-2" };
+	var _hoisted_13$2 = { class: "sp-scroll flex-1 overflow-auto p-4 font-mono text-xs break-all whitespace-pre-wrap text-sp-body" };
+	var _hoisted_14$2 = {
 		key: 3,
 		class: "pointer-events-none fixed bottom-8 left-1/2 z-[2147483647] -translate-x-1/2 rounded-lg bg-sp-input px-3 py-1.5 font-mono text-xs text-sp-fg shadow-lg shadow-black/40 ring-1 ring-sp-border"
 	};
@@ -6346,52 +7368,103 @@
 		if (toastTimer) clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => toast.value = "", 1200);
 	}
-	var JsonTree_default = defineComponent({
-		name: "JsonTree",
-		__name: "JsonTree",
+	var JsonIndexTree_default = defineComponent({
+		name: "JsonIndexTree",
+		__name: "JsonIndexTree",
 		props: {
-			name: {},
-			value: {},
+			ctx: {},
+			node: {},
 			depth: {}
 		},
-		setup(__props) {
+		setup(__props, { expose: __expose }) {
 			const props = __props;
-			const BATCH = 300;
+			const WINDOW = 300;
 			const STR_LIMIT = 500;
-			const expanded = ref(props.depth < 2);
-			const showAll = ref(false);
+			const rootEl = ref(null);
 			const longStr = ref(null);
-			const isCollapsible = computed(() => {
-				const v = props.value;
-				return v !== null && typeof v === "object";
+			onMounted(() => {
+				if (props.depth === 0) props.ctx.rootEl = rootEl.value;
 			});
-			const isArr = computed(() => Array.isArray(props.value));
-			const count = computed(() => {
-				if (!isCollapsible.value) return 0;
-				return isArr.value ? props.value.length : Object.keys(props.value).length;
+			const idx = computed(() => props.ctx.idx);
+			const kind = computed(() => idx.value.kinds[props.node]);
+			const isContainer = computed(() => kind.value <= JsonKind.Array);
+			const isArr = computed(() => kind.value === JsonKind.Array);
+			const isRoot = computed(() => idx.value.parents[props.node] === -1);
+			const isOpen = computed(() => props.depth < 2 ? !props.ctx.collapsed.has(props.node) : props.ctx.expanded.has(props.node));
+			const label = computed(() => {
+				if (idx.value.keys[props.node] !== 0xffffffff) return keyText(idx.value, props.ctx.text, props.node);
+				return isRoot.value ? void 0 : `[${idx.value.ords[props.node]}]`;
 			});
-			const entries = computed(() => {
-				if (!isCollapsible.value || !expanded.value) return [];
-				const v = props.value;
-				const list = isArr.value ? v.map((x, i) => [String(i), x]) : Object.entries(v);
-				return showAll.value ? list : list.slice(0, BATCH);
-			});
-			const restCount = computed(() => Math.max(0, count.value - entries.value.length));
-			function typeOf(v) {
-				const t = typeof v;
-				if (t === "string") return "string";
-				if (t === "number") return "number";
-				if (t === "boolean") return "boolean";
-				return "other";
+			function count() {
+				const c = props.ctx.countCache.get(props.node);
+				if (c !== void 0) return c;
+				const n = childCount(idx.value, props.node);
+				props.ctx.countCache.set(props.node, n);
+				return n;
 			}
-			const isStr = computed(() => typeOf(props.value) === "string");
-			const strOverflow = computed(() => isStr.value && props.value.length > STR_LIMIT);
-			const truncStr = computed(() => strOverflow.value ? props.value.slice(0, STR_LIMIT) : props.value);
-			async function copyLong() {
-				if (longStr.value) await copyText(longStr.value);
+			const total = computed(() => isContainer.value ? count() : 0);
+			const from = computed(() => props.ctx.winFrom.get(props.node) ?? 0);
+			const children = computed(() => {
+				if (!isContainer.value || !isOpen.value) return [];
+				return childrenRange(idx.value, props.node, from.value, Math.min(from.value + WINDOW, total.value));
+			});
+			const prevCount = computed(() => Math.min(WINDOW, from.value));
+			const nextCount = computed(() => Math.max(0, Math.min(WINDOW, total.value - from.value - WINDOW)));
+			function page(delta) {
+				const next = Math.max(0, Math.min(total.value - 1, from.value + delta * WINDOW));
+				props.ctx.winFrom.set(props.node, next);
 			}
-			function downloadLong() {
-				if (longStr.value) downloadText(`${props.name || "value"}.txt`, longStr.value, "text/plain");
+			const hits = computed(() => props.ctx.subtreeHits.get(props.node) ?? 0);
+			const isActive = computed(() => props.ctx.activeNode === props.node);
+			const leaf = computed(() => {
+				const { text } = props.ctx;
+				const s = idx.value.starts[props.node];
+				const e = idx.value.ends[props.node];
+				const raw = text.slice(s, e);
+				const isStr = kind.value === JsonKind.String;
+				const overflow = isStr && raw.length - 2 > STR_LIMIT;
+				const end = overflow ? s + STR_LIMIT + 1 : e;
+				const innerStart = isStr ? s + 1 : s;
+				const segs = [];
+				const hs = props.ctx.hits;
+				let k = lowerBound(hs, innerStart);
+				if (k > 0) k--;
+				let cur = innerStart;
+				for (; k < hs.length && hs[k] < end; k++) {
+					const he = hs[k] + (props.ctx.lens[k] ?? 0);
+					if (he <= cur) continue;
+					const h = Math.max(hs[k], cur);
+					const heClamped = Math.min(he, end);
+					if (h > cur) segs.push({
+						t: text.slice(cur, h),
+						k: -1
+					});
+					segs.push({
+						t: text.slice(h, heClamped),
+						k
+					});
+					cur = heClamped;
+				}
+				if (cur < end) segs.push({
+					t: text.slice(cur, end),
+					k: -1
+				});
+				return {
+					segs,
+					raw,
+					isStr,
+					overflow
+				};
+			});
+			const VALUE_CLASS = {
+				[JsonKind.String]: "text-sp-ok",
+				[JsonKind.Number]: "text-sp-warn",
+				[JsonKind.Literal]: "text-sp-bool"
+			};
+			function valueClass() {
+				const raw = leaf.value.raw;
+				if (kind.value === JsonKind.Literal && raw === "null") return "text-sp-err";
+				return VALUE_CLASS[kind.value] ?? "text-sp-body";
 			}
 			function preview(s) {
 				return s.length > 24 ? `${s.slice(0, 24)}…` : s;
@@ -6399,39 +7472,69 @@
 			async function copySnippet(text, label) {
 				flashToast(await copyText(text) ? label : "复制失败");
 			}
-			function copyKey(k) {
-				copySnippet(k, `已复制属性名 ${preview(k)}`);
+			function copyKey() {
+				if (label.value !== void 0) copySnippet(label.value, `已复制属性名 ${preview(label.value)}`);
 			}
-			function copyLeafValue() {
-				const v = props.value;
-				const text = typeof v === "string" ? v : String(v);
-				copySnippet(text, `已复制值 ${preview(text)}`);
+			function leafText() {
+				const raw = leaf.value.raw;
+				if (!leaf.value.isStr) return raw;
+				return raw.includes("\\") ? JSON.parse(raw) : raw.slice(1, -1);
+			}
+			function copyLeaf() {
+				const t = leafText();
+				copySnippet(t, `已复制值 ${preview(t)}`);
 			}
 			function copySubtree() {
-				let json;
-				try {
-					json = JSON.stringify(props.value, null, 2);
-				} catch {
-					flashToast("复制失败:不可序列化");
-					return;
-				}
+				if (!isContainer.value) return;
+				const json = props.ctx.text.slice(idx.value.starts[props.node], idx.value.ends[props.node]);
 				copySnippet(json, `已复制 JSON(${fmtBytes(json.length)})`);
 			}
 			function toggle(e) {
 				if (e.detail > 1) return;
-				expanded.value = !expanded.value;
+				const set = props.depth < 2 ? props.ctx.collapsed : props.ctx.expanded;
+				if (set.has(props.node)) set.delete(props.node);
+				else set.add(props.node);
 			}
+			function openLong() {
+				if (leaf.value.isStr) longStr.value = leafText();
+			}
+			async function copyLong() {
+				if (longStr.value) await copySnippet(longStr.value, `已复制 ${fmtBytes(longStr.value.length)}`);
+			}
+			function downloadLong() {
+				if (longStr.value) downloadText(`${label.value ?? "value"}.txt`, longStr.value, "text/plain");
+			}
+			async function reveal(target) {
+				const { idx: ix, expanded, collapsed, winFrom } = props.ctx;
+				let child = target;
+				for (let a = ix.parents[child]; a !== -1; a = ix.parents[a]) {
+					if (ix.ords[child] >= WINDOW) winFrom.set(a, Math.max(0, ix.ords[child] - 50));
+					if (ix.parents[a] === -1 || ix.parents[ix.parents[a]] === -1) collapsed.delete(a);
+					else expanded.add(a);
+					child = a;
+				}
+				await nextTick();
+				const el = props.ctx.rootEl?.querySelector(`[data-node="${target}"]`);
+				const scroller = el?.closest(".overflow-auto");
+				if (el && scroller) scroller.scrollTop = el.offsetTop - scroller.clientHeight / 2;
+			}
+			__expose({ reveal });
 			return (_ctx, _cache) => {
-				const _component_JsonTree = resolveComponent("JsonTree", true);
-				return openBlock(), createElementBlock(Fragment, null, [
-					isCollapsible.value ? (openBlock(), createElementBlock("div", _hoisted_1$4, [createBaseVNode("div", {
-						class: "flex cursor-pointer items-center gap-1 rounded py-0.5 hover:bg-sp-hover",
+				const _component_JsonIndexTree = resolveComponent("JsonIndexTree", true);
+				return openBlock(), createElementBlock("div", {
+					ref_key: "rootEl",
+					ref: rootEl,
+					class: "min-w-0"
+				}, [
+					isContainer.value ? (openBlock(), createElementBlock("div", _hoisted_1$4, [createBaseVNode("div", {
+						"data-node": __props.node,
+						class: normalizeClass(["flex cursor-pointer items-center gap-1 rounded py-0.5 hover:bg-sp-hover", isActive.value ? "bg-sp-accent/20" : ""]),
 						title: "双击复制子树 JSON",
 						onClick: toggle,
 						onDblclick: copySubtree
 					}, [
 						(openBlock(), createElementBlock("svg", {
-							class: normalizeClass(["h-3.5 w-3.5 shrink-0 text-sp-faint transition-transform", expanded.value ? "rotate-90" : ""]),
+							class: normalizeClass(["h-3.5 w-3.5 shrink-0 text-sp-faint transition-transform", isOpen.value ? "rotate-90" : ""]),
 							viewBox: "0 0 24 24",
 							fill: "none",
 							stroke: "currentColor",
@@ -6439,54 +7542,80 @@
 							"stroke-linecap": "round",
 							"stroke-linejoin": "round",
 							onDblclick: _cache[0] || (_cache[0] = withModifiers(() => {}, ["stop"]))
-						}, [..._cache[8] || (_cache[8] = [createBaseVNode("path", { d: "m9 18 6-6-6-6" }, null, -1)])], 34)),
-						__props.name !== void 0 ? (openBlock(), createElementBlock("span", {
+						}, [..._cache[6] || (_cache[6] = [createBaseVNode("path", { d: "m9 18 6-6-6-6" }, null, -1)])], 34)),
+						label.value !== void 0 ? (openBlock(), createElementBlock("span", {
 							key: 0,
-							class: "font-mono text-xs text-sp-info",
+							class: "shrink-0 font-mono text-xs text-sp-info",
 							title: "双击复制属性名",
-							onDblclick: _cache[1] || (_cache[1] = withModifiers(($event) => copyKey(__props.name), ["stop"]))
-						}, toDisplayString(__props.name), 33)) : createCommentVNode("", true),
-						createBaseVNode("span", _hoisted_2$4, toDisplayString(isArr.value ? "[" : "{"), 1),
-						createBaseVNode("span", _hoisted_3$3, toDisplayString(isArr.value ? `${count.value} items` : `${count.value} keys`), 1),
-						createBaseVNode("span", _hoisted_4$3, toDisplayString(isArr.value ? "]" : "}"), 1)
-					], 32), expanded.value ? (openBlock(), createElementBlock("div", _hoisted_5$3, [(openBlock(true), createElementBlock(Fragment, null, renderList(entries.value, ([k, v]) => {
-						return openBlock(), createElementBlock("div", {
-							key: k,
-							class: "min-w-0"
-						}, [createVNode(_component_JsonTree, {
-							name: k,
-							value: v,
-							depth: __props.depth + 1
-						}, null, 8, [
-							"name",
-							"value",
-							"depth"
-						])]);
-					}), 128)), restCount.value > 0 ? (openBlock(), createElementBlock("button", {
-						key: 0,
-						class: "my-0.5 font-mono text-[11px] text-sp-accent-fg hover:text-sp-accent-fg",
-						onClick: _cache[2] || (_cache[2] = ($event) => showAll.value = true)
-					}, " 显示剩余 " + toDisplayString(restCount.value) + " 项… ", 1)) : createCommentVNode("", true)])) : createCommentVNode("", true)])) : (openBlock(), createElementBlock("div", {
+							onDblclick: withModifiers(copyKey, ["stop"])
+						}, toDisplayString(label.value), 33)) : createCommentVNode("", true),
+						createBaseVNode("span", _hoisted_3$3, toDisplayString(isArr.value ? "[" : "{"), 1),
+						createBaseVNode("span", _hoisted_4$3, toDisplayString(total.value) + " " + toDisplayString(isArr.value ? "items" : "keys"), 1),
+						createBaseVNode("span", _hoisted_5$3, toDisplayString(isArr.value ? "]" : "}"), 1),
+						hits.value > 0 ? (openBlock(), createElementBlock("span", {
+							key: 1,
+							class: "ml-1 rounded-full bg-sp-warn/20 px-1.5 font-mono text-[10px] leading-4 text-sp-warn",
+							title: `子树内 ${hits.value} 处命中`
+						}, toDisplayString(hits.value), 9, _hoisted_6$3)) : createCommentVNode("", true)
+					], 42, _hoisted_2$4), isOpen.value ? (openBlock(), createElementBlock("div", _hoisted_7$3, [
+						from.value > 0 ? (openBlock(), createElementBlock("button", {
+							key: 0,
+							class: "my-0.5 font-mono text-[11px] text-sp-accent-fg hover:text-sp-accent-fg",
+							title: "显示前面一页",
+							onClick: _cache[1] || (_cache[1] = ($event) => page(-1))
+						}, " « 前 " + toDisplayString(prevCount.value) + " 项(第 1 ~ " + toDisplayString(from.value) + " 项) ", 1)) : createCommentVNode("", true),
+						(openBlock(true), createElementBlock(Fragment, null, renderList(children.value, (c) => {
+							return openBlock(), createElementBlock("div", {
+								key: c,
+								class: "min-w-0"
+							}, [createVNode(_component_JsonIndexTree, {
+								ctx: __props.ctx,
+								node: c,
+								depth: __props.depth + 1
+							}, null, 8, [
+								"ctx",
+								"node",
+								"depth"
+							])]);
+						}), 128)),
+						nextCount.value > 0 ? (openBlock(), createElementBlock("button", {
+							key: 1,
+							class: "my-0.5 font-mono text-[11px] text-sp-accent-fg hover:text-sp-accent-fg",
+							title: "显示后面一页",
+							onClick: _cache[2] || (_cache[2] = ($event) => page(1))
+						}, " 后 " + toDisplayString(nextCount.value) + " 项 »(第 " + toDisplayString(from.value + children.value.length + 1) + " ~ " + toDisplayString(total.value) + " 项) ", 1)) : createCommentVNode("", true)
+					])) : createCommentVNode("", true)])) : (openBlock(), createElementBlock("div", {
 						key: 1,
-						class: "flex min-w-0 items-baseline gap-1 rounded py-0.5 hover:bg-sp-hover",
+						"data-node": __props.node,
+						class: normalizeClass(["flex min-w-0 items-baseline gap-1 rounded py-0.5 hover:bg-sp-hover", isActive.value ? "bg-sp-accent/20" : ""]),
 						title: "双击复制值",
-						onDblclick: copyLeafValue
-					}, [__props.name !== void 0 ? (openBlock(), createElementBlock("span", {
-						key: 0,
-						class: "shrink-0 font-mono text-xs text-sp-info",
-						title: "双击复制属性名",
-						onDblclick: _cache[3] || (_cache[3] = withModifiers(($event) => copyKey(__props.name), ["stop"]))
-					}, toDisplayString(__props.name) + ":", 33)) : createCommentVNode("", true), isStr.value ? (openBlock(), createElementBlock(Fragment, { key: 1 }, [createBaseVNode("span", _hoisted_6$3, "\"" + toDisplayString(truncStr.value) + "\"", 1), strOverflow.value ? (openBlock(), createElementBlock("button", {
-						key: 0,
-						class: "shrink-0 text-[11px] whitespace-nowrap text-sp-accent-fg hover:underline",
-						onClick: _cache[4] || (_cache[4] = ($event) => longStr.value = props.value),
-						onDblclick: _cache[5] || (_cache[5] = withModifiers(() => {}, ["stop"]))
-					}, " 展开全部(" + toDisplayString(unref(fmtBytes)(props.value.length)) + ") ", 33)) : createCommentVNode("", true)], 64)) : typeOf(props.value) === "number" ? (openBlock(), createElementBlock("span", _hoisted_7$3, toDisplayString(props.value), 1)) : typeOf(props.value) === "boolean" ? (openBlock(), createElementBlock("span", _hoisted_8$2, toDisplayString(props.value), 1)) : (openBlock(), createElementBlock("span", _hoisted_9$2, toDisplayString(props.value === null ? "null" : String(props.value)), 1))], 32)),
-					longStr.value ? (openBlock(), createElementBlock("div", {
+						onDblclick: copyLeaf
+					}, [
+						label.value !== void 0 ? (openBlock(), createElementBlock("span", {
+							key: 0,
+							class: "shrink-0 font-mono text-xs text-sp-info",
+							title: "双击复制属性名",
+							onDblclick: withModifiers(copyKey, ["stop"])
+						}, toDisplayString(label.value) + ":", 33)) : createCommentVNode("", true),
+						createBaseVNode("span", { class: normalizeClass(["min-w-0 break-all font-mono text-xs", valueClass()]) }, [(openBlock(true), createElementBlock(Fragment, null, renderList(leaf.value.segs, (sg, j) => {
+							return openBlock(), createElementBlock(Fragment, { key: j }, [sg.k >= 0 ? (openBlock(), createElementBlock("mark", {
+								key: 0,
+								class: normalizeClass(sg.k === __props.ctx.activeHit ? "rounded-[2px] bg-sp-accent-solid text-sp-on-accent" : "rounded-[2px] bg-sp-warn/35 text-sp-fg")
+							}, toDisplayString(sg.t), 3)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode(toDisplayString(sg.t), 1)], 64))], 64);
+						}), 128))], 2),
+						leaf.value.overflow ? (openBlock(), createElementBlock("button", {
+							key: 1,
+							class: "shrink-0 text-[11px] whitespace-nowrap text-sp-accent-fg hover:underline",
+							title: "展开全部",
+							onClick: openLong,
+							onDblclick: _cache[3] || (_cache[3] = withModifiers(() => {}, ["stop"]))
+						}, " 展开全部(" + toDisplayString(unref(fmtBytes)(leaf.value.raw.length - 2)) + ") ", 33)) : createCommentVNode("", true)
+					], 42, _hoisted_8$2)),
+					__props.depth === 0 && longStr.value ? (openBlock(), createElementBlock("div", {
 						key: 2,
 						class: "fixed inset-0 z-[2147483647] flex items-center justify-center bg-sp-mask p-8",
-						onClick: _cache[7] || (_cache[7] = withModifiers(($event) => longStr.value = null, ["self"]))
-					}, [createBaseVNode("div", _hoisted_10$2, [createBaseVNode("div", _hoisted_11$2, [createBaseVNode("span", _hoisted_12$2, toDisplayString(__props.name ?? "value") + " · 完整内容 " + toDisplayString(unref(fmtBytes)(longStr.value.length)), 1), createBaseVNode("div", _hoisted_13$2, [
+						onClick: _cache[5] || (_cache[5] = withModifiers(($event) => longStr.value = null, ["self"]))
+					}, [createBaseVNode("div", _hoisted_9$2, [createBaseVNode("div", _hoisted_10$2, [createBaseVNode("span", _hoisted_11$2, toDisplayString(label.value ?? "value") + " · 完整内容 " + toDisplayString(unref(fmtBytes)(longStr.value.length)), 1), createBaseVNode("div", _hoisted_12$2, [
 						createBaseVNode("button", {
 							class: "rounded-md px-2.5 py-1 text-xs text-sp-body hover:bg-sp-hover",
 							onClick: copyLong
@@ -6497,23 +7626,19 @@
 						}, "下载"),
 						createBaseVNode("button", {
 							class: "rounded-md px-2.5 py-1 text-xs text-sp-muted hover:bg-sp-hover",
-							onClick: _cache[6] || (_cache[6] = ($event) => longStr.value = null)
+							onClick: _cache[4] || (_cache[4] = ($event) => longStr.value = null)
 						}, "关闭")
-					])]), createBaseVNode("pre", _hoisted_14$2, toDisplayString(longStr.value), 1)])])) : createCommentVNode("", true),
-					__props.depth === 0 && toast.value ? (openBlock(), createElementBlock("div", _hoisted_15$2, toDisplayString(toast.value), 1)) : createCommentVNode("", true)
-				], 64);
+					])]), createBaseVNode("pre", _hoisted_13$2, toDisplayString(longStr.value), 1)])])) : createCommentVNode("", true),
+					__props.depth === 0 && toast.value ? (openBlock(), createElementBlock("div", _hoisted_14$2, toDisplayString(toast.value), 1)) : createCommentVNode("", true)
+				], 512);
 			};
 		}
 	});
-	var _hoisted_1$3 = {
-		key: 0,
-		class: "flex h-full min-h-0 flex-col"
-	};
-	var _hoisted_2$3 = { class: "flex h-10 shrink-0 items-center gap-3 border-b border-sp-border px-4" };
-	var _hoisted_3$2 = { class: "flex shrink-0 gap-0.5 rounded-md bg-sp-input/60 p-0.5 ring-1 ring-sp-border" };
-	var _hoisted_4$2 = ["onClick"];
-	var _hoisted_5$2 = ["title"];
-	var _hoisted_6$2 = {
+	var _hoisted_1$3 = { class: "flex h-10 shrink-0 items-center gap-3 border-b border-sp-border px-4" };
+	var _hoisted_2$3 = { class: "flex shrink-0 gap-0.5 rounded-md bg-sp-input/60 p-0.5 ring-1 ring-sp-border" };
+	var _hoisted_3$2 = ["onClick"];
+	var _hoisted_4$2 = ["title"];
+	var _hoisted_5$2 = {
 		key: 0,
 		class: "h-3.5 w-3.5",
 		viewBox: "0 0 24 24",
@@ -6523,7 +7648,7 @@
 		"stroke-linecap": "round",
 		"stroke-linejoin": "round"
 	};
-	var _hoisted_7$2 = {
+	var _hoisted_6$2 = {
 		key: 1,
 		class: "h-3.5 w-3.5",
 		viewBox: "0 0 24 24",
@@ -6533,8 +7658,9 @@
 		"stroke-linecap": "round",
 		"stroke-linejoin": "round"
 	};
-	var _hoisted_8$1 = ["title"];
-	var _hoisted_9$1 = { class: "flex shrink-0 items-center gap-1" };
+	var _hoisted_7$2 = ["title"];
+	var _hoisted_8$1 = { class: "flex shrink-0 items-center gap-1" };
+	var _hoisted_9$1 = ["title", "disabled"];
 	var _hoisted_10$1 = ["title", "disabled"];
 	var _hoisted_11$1 = {
 		key: 0,
@@ -6557,28 +7683,28 @@
 		"stroke-linejoin": "round"
 	};
 	var _hoisted_13$1 = ["title", "disabled"];
-	var _hoisted_14$1 = { class: "sp-scroll min-h-0 flex-1 overflow-auto p-4" };
+	var _hoisted_14$1 = { class: "flex min-h-0 flex-1 flex-col" };
 	var _hoisted_15$1 = {
+		key: 2,
+		class: "sp-scroll relative min-h-0 flex-1 overflow-auto p-4"
+	};
+	var _hoisted_16 = {
 		key: 0,
 		class: "py-8 text-center text-xs text-sp-faint"
 	};
-	var _hoisted_16 = {
+	var _hoisted_17 = {
 		key: 1,
 		class: "min-w-0"
 	};
-	var _hoisted_17 = {
+	var _hoisted_18 = {
 		key: 0,
 		class: "mb-3 rounded-lg bg-sp-info/10 px-3 py-2 font-mono text-[11px] text-sp-info ring-1 ring-sp-info/30"
 	};
-	var _hoisted_18 = {
+	var _hoisted_19 = {
 		key: 2,
 		class: "rounded-lg bg-sp-elev p-4 ring-1 ring-sp-border"
 	};
-	var _hoisted_19 = { class: "text-xs text-sp-warn" };
-	var _hoisted_20 = {
-		key: 0,
-		class: "mt-1 text-[11px] text-sp-faint"
-	};
+	var _hoisted_20 = { class: "text-xs text-sp-warn" };
 	var _hoisted_21 = {
 		key: 0,
 		class: "mt-1 text-[11px] text-sp-faint"
@@ -6588,63 +7714,57 @@
 		class: "mt-1 text-[11px] text-sp-faint"
 	};
 	var _hoisted_23 = {
-		key: 4,
-		class: "mt-3 text-xs text-sp-muted"
+		key: 2,
+		class: "mt-3 flex items-center gap-2 text-xs text-sp-muted"
 	};
-	var _hoisted_24 = {
+	var _hoisted_24 = { class: "font-mono text-sp-faint" };
+	var _hoisted_25 = {
 		key: 0,
 		class: "py-8 text-center text-xs text-sp-faint"
 	};
-	var _hoisted_25 = {
-		key: 0,
-		class: "mb-3 flex items-center justify-between rounded-lg bg-sp-warn/10 px-3 py-2 ring-1 ring-sp-warn/30"
+	var _hoisted_26 = {
+		key: 4,
+		class: "sp-scroll min-h-0 flex-1 overflow-auto p-4"
 	};
-	var _hoisted_26 = { class: "text-[11px] text-sp-warn" };
-	var _hoisted_27 = { class: "sp-scroll font-mono text-xs break-all whitespace-pre-wrap text-sp-body" };
-	var _hoisted_28 = {
-		key: 2,
-		class: "space-y-4"
-	};
-	var _hoisted_29 = { class: "space-y-1.5 rounded-lg bg-sp-elev p-3 font-mono text-xs ring-1 ring-sp-border" };
-	var _hoisted_30 = { class: "break-all" };
+	var _hoisted_27 = { class: "space-y-4" };
+	var _hoisted_28 = { class: "space-y-1.5 rounded-lg bg-sp-elev p-3 font-mono text-xs ring-1 ring-sp-border" };
+	var _hoisted_29 = { class: "break-all" };
+	var _hoisted_30 = { class: "text-sp-body" };
 	var _hoisted_31 = { class: "text-sp-body" };
 	var _hoisted_32 = { class: "text-sp-body" };
 	var _hoisted_33 = { class: "text-sp-body" };
-	var _hoisted_34 = { class: "text-sp-body" };
-	var _hoisted_35 = {
+	var _hoisted_34 = {
 		key: 0,
 		class: "break-all"
 	};
-	var _hoisted_36 = { class: "sp-scroll mt-1.5 max-h-72 overflow-auto rounded bg-sp-inset p-2 font-mono text-xs break-all whitespace-pre-wrap text-sp-body" };
-	var _hoisted_37 = {
+	var _hoisted_35 = { class: "sp-scroll mt-1.5 max-h-72 overflow-auto rounded bg-sp-inset p-2 font-mono text-xs break-all whitespace-pre-wrap text-sp-body" };
+	var _hoisted_36 = {
 		key: 0,
 		class: "mt-1 text-[11px] text-sp-warn"
 	};
-	var _hoisted_38 = {
+	var _hoisted_37 = {
 		key: 1,
 		class: "text-sp-body"
 	};
-	var _hoisted_39 = { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" };
-	var _hoisted_40 = { class: "overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border" };
-	var _hoisted_41 = { class: "w-48 shrink-0 text-sp-info" };
-	var _hoisted_42 = {
+	var _hoisted_38 = { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" };
+	var _hoisted_39 = { class: "overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border" };
+	var _hoisted_40 = { class: "w-48 shrink-0 text-sp-info" };
+	var _hoisted_41 = {
 		key: 0,
 		class: "px-3 py-2 text-xs text-sp-ghost"
 	};
-	var _hoisted_43 = { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" };
-	var _hoisted_44 = { class: "overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border" };
-	var _hoisted_45 = { class: "w-48 shrink-0 text-sp-info" };
+	var _hoisted_42 = { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" };
+	var _hoisted_43 = { class: "overflow-hidden rounded-lg bg-sp-elev ring-1 ring-sp-border" };
+	var _hoisted_44 = { class: "w-48 shrink-0 text-sp-info" };
+	var _hoisted_45 = {
+		key: 0,
+		class: "px-3 py-2 text-xs text-sp-ghost"
+	};
 	var _hoisted_46 = {
-		key: 0,
-		class: "px-3 py-2 text-xs text-sp-ghost"
-	};
-	var _hoisted_47 = {
 		key: 1,
 		class: "flex h-full items-center justify-center"
 	};
 	var PARSE_LIMIT = 2097152;
-	var HARD_WARN_LIMIT = 52428800;
-	var RAW_LIMIT = 204800;
 	var PRETTY_REQ_LIMIT = 204800;
 	var RecordDetail_default = defineComponent({
 		__name: "RecordDetail",
@@ -6659,19 +7779,26 @@
 			const loadingBody = ref(false);
 			const copied = ref(false);
 			const record = computed(() => store.records.find((r) => r.id === store.selectedId) ?? null);
-			const parsed = ref(null);
-			const forceParsing = ref(false);
-			const parseMs = ref(0);
+			const idx = shallowRef(null);
+			const idxError = ref("");
+			const nonJson = ref(false);
+			const building = ref(false);
+			const buildProgress = ref(0);
+			const buildMs = ref(0);
+			const treeRef = ref(null);
+			let buildCtl = null;
 			function isJsonLike(ctype, body) {
 				if (ctype.toLowerCase().includes("json")) return true;
 				const head = body.slice(0, 100).trimStart();
 				return head.startsWith("{") || head.startsWith("[");
 			}
+			const scopeFilter = ref(null);
+			const treeCtx = ref(null);
+			const search = useBodySearch(fullBody, () => record.value?.id, scopeFilter, computed(() => tab.value !== "Headers" && !!record.value && !!fullBody.value && !loadingBody.value));
 			watch(() => record.value?.id, async (id) => {
+				buildCtl?.abort();
 				fullBody.value = "";
-				parsed.value = null;
-				forceParsing.value = false;
-				parseMs.value = 0;
+				resetIndex();
 				if (id == null) return;
 				let body = record.value?.body ?? "";
 				if (record.value?.oversized) {
@@ -6685,68 +7812,105 @@
 				}
 				fullBody.value = body;
 				if (!body && record.value?.oversized) {
-					parsed.value = {
-						ok: false,
-						error: "该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求"
-					};
+					idxError.value = "该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求";
 					return;
 				}
 				if (body && !isJsonLike(record.value?.contentType ?? "", body)) {
 					const ct = record.value?.contentType || "";
-					parsed.value = {
-						ok: false,
-						nonJson: true,
-						error: ct ? `响应类型为 ${ct},非 JSON 数据` : "响应未声明 content-type,内容非 JSON"
-					};
+					nonJson.value = true;
+					idxError.value = ct ? `响应类型为 ${ct},非 JSON 数据` : "响应未声明 content-type,内容非 JSON";
 					if (tab.value === "JSON") tab.value = "Raw";
 					return;
 				}
-				if (body && body.length <= PARSE_LIMIT) try {
-					parsed.value = {
-						ok: true,
-						data: JSON.parse(body)
+				if (body && body.length <= PARSE_LIMIT) buildIndex();
+			}, { immediate: true });
+			function resetIndex() {
+				idx.value = null;
+				idxError.value = "";
+				nonJson.value = false;
+				building.value = false;
+				buildProgress.value = 0;
+				buildMs.value = 0;
+				scopeFilter.value = null;
+				treeCtx.value = null;
+			}
+			async function buildIndex() {
+				const body = fullBody.value;
+				if (!body || building.value || idx.value) return;
+				buildCtl?.abort();
+				buildCtl = new AbortController();
+				const ctl = buildCtl;
+				building.value = true;
+				buildProgress.value = 0;
+				idxError.value = "";
+				const t0 = performance.now();
+				try {
+					const r = await buildIndexAnywhere(body, {
+						signal: ctl.signal,
+						onProgress: (done, total) => {
+							if (!ctl.signal.aborted) buildProgress.value = total ? done / total : 1;
+						}
+					});
+					if (ctl.signal.aborted) return;
+					idx.value = r;
+					buildMs.value = Math.round(performance.now() - t0);
+					scopeFilter.value = makeScopeFilter(r);
+					treeCtx.value = {
+						idx: markRaw(r),
+						text: body,
+						hits: search.s.offsets,
+						lens: search.s.lens,
+						expanded: new Set(),
+						collapsed: new Set(),
+						winFrom: new Map(),
+						subtreeHits: new Map(),
+						activeNode: -1,
+						activeHit: -1,
+						rootEl: null,
+						countCache: new Map()
 					};
 				} catch (e) {
-					parsed.value = {
-						ok: false,
-						error: `JSON 解析失败:${e instanceof Error ? e.message : String(e)}`
-					};
+					if (e instanceof ScanAbortedError) return;
+					idxError.value = e instanceof JsonIndexError ? `JSON 解析失败:${e.message}` : `JSON 解析失败:${e instanceof Error ? e.message : String(e)}`;
+				} finally {
+					if (!ctl.signal.aborted) building.value = false;
 				}
-				else if (body) parsed.value = {
-					ok: false,
-					large: true,
-					error: "响应体超过 2MB 解析阈值,未自动渲染 JSON 树"
-				};
-			}, { immediate: true });
-			const rawText = computed(() => fullBody.value.slice(0, RAW_LIMIT));
-			const rawTruncated = computed(() => fullBody.value.length > RAW_LIMIT);
+			}
 			const sizeLabel = computed(() => fmtBytes(record.value?.size ?? fullBody.value.length));
+			watch(() => [search.s.offsets, idx.value], () => {
+				const ix = idx.value;
+				const ctx = treeCtx.value;
+				if (!ix || !ctx) return;
+				const m = new Map();
+				for (const off of search.s.offsets) for (let n = nodeAt(ix, off); n !== -1; n = ix.parents[n]) m.set(n, (m.get(n) ?? 0) + 1);
+				ctx.subtreeHits = m;
+				ctx.activeHit = search.s.active;
+				ctx.activeNode = search.s.active >= 0 ? nodeAt(ix, search.s.offsets[search.s.active]) : -1;
+			});
+			watch(() => [
+				search.s.active,
+				tab.value,
+				treeCtx.value
+			], async () => {
+				if (tab.value !== "JSON" || search.s.active < 0 || !idx.value || !treeCtx.value) return;
+				await nextTick();
+				await treeRef.value?.reveal(nodeAt(idx.value, search.s.offsets[search.s.active]));
+			});
+			async function locateInTree(i) {
+				search.s.active = i;
+				tab.value = "JSON";
+				if (!idx.value) await buildIndex();
+			}
+			function onKeydown(e) {
+				if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+					e.preventDefault();
+					if (tab.value !== "Headers" && fullBody.value) search.open();
+				}
+			}
 			async function copyBody() {
 				if (!fullBody.value) return;
 				copied.value = await copyText(fullBody.value);
 				setTimeout(() => copied.value = false, 1200);
-			}
-			async function parseLarge() {
-				if (!fullBody.value || forceParsing.value) return;
-				forceParsing.value = true;
-				await new Promise((r) => setTimeout(r, 50));
-				const t0 = performance.now();
-				try {
-					parsed.value = {
-						ok: true,
-						data: JSON.parse(fullBody.value),
-						large: true
-					};
-					parseMs.value = Math.round(performance.now() - t0);
-				} catch (e) {
-					parsed.value = {
-						ok: false,
-						large: true,
-						error: `JSON 解析失败:${e instanceof Error ? e.message : String(e)}`
-					};
-				} finally {
-					forceParsing.value = false;
-				}
 			}
 			function downloadBody() {
 				if (!record.value || !fullBody.value) return;
@@ -6771,24 +7935,29 @@
 				downloadText(`record-${record.value.id}.json`, JSON.stringify(record.value, null, 2));
 			}
 			return (_ctx, _cache) => {
-				return record.value ? (openBlock(), createElementBlock("div", _hoisted_1$3, [createBaseVNode("div", _hoisted_2$3, [
-					createBaseVNode("div", _hoisted_3$2, [(openBlock(), createElementBlock(Fragment, null, renderList(TABS, (t) => {
+				return record.value ? (openBlock(), createElementBlock("div", {
+					key: 0,
+					class: "flex h-full min-h-0 flex-col outline-none",
+					tabindex: "-1",
+					onKeydown
+				}, [createBaseVNode("div", _hoisted_1$3, [
+					createBaseVNode("div", _hoisted_2$3, [(openBlock(), createElementBlock(Fragment, null, renderList(TABS, (t) => {
 						return createBaseVNode("button", {
 							key: t,
 							class: normalizeClass(["rounded px-2.5 py-1 text-xs whitespace-nowrap transition-colors", tab.value === t ? "bg-sp-active/60 text-sp-fg" : "text-sp-muted hover:text-sp-fg"]),
 							onClick: ($event) => tab.value = t
-						}, toDisplayString(t === "JSON" ? "JSON 树" : t), 11, _hoisted_4$2);
+						}, toDisplayString(t === "JSON" ? "JSON 树" : t), 11, _hoisted_3$2);
 					}), 64))]),
 					tab.value === "Headers" ? (openBlock(), createElementBlock("button", {
 						key: 0,
 						title: unref(settings).showSecrets ? "隐藏敏感头(仅当前视图生效)" : "显示敏感头明文(仅当前视图,数据来自内存,未落库)",
 						class: normalizeClass(["flex h-7 w-7 items-center justify-center rounded-md transition-colors", unref(settings).showSecrets ? "text-sp-warn hover:bg-sp-hover" : "text-sp-muted hover:bg-sp-hover hover:text-sp-fg"]),
 						onClick: _cache[0] || (_cache[0] = ($event) => unref(settings).showSecrets = !unref(settings).showSecrets)
-					}, [unref(settings).showSecrets ? (openBlock(), createElementBlock("svg", _hoisted_6$2, [..._cache[2] || (_cache[2] = [createBaseVNode("path", { d: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" }, null, -1), createBaseVNode("circle", {
+					}, [unref(settings).showSecrets ? (openBlock(), createElementBlock("svg", _hoisted_5$2, [..._cache[4] || (_cache[4] = [createBaseVNode("path", { d: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" }, null, -1), createBaseVNode("circle", {
 						cx: "12",
 						cy: "12",
 						r: "3"
-					}, null, -1)])])) : (openBlock(), createElementBlock("svg", _hoisted_7$2, [..._cache[3] || (_cache[3] = [
+					}, null, -1)])])) : (openBlock(), createElementBlock("svg", _hoisted_6$2, [..._cache[5] || (_cache[5] = [
 						createBaseVNode("path", { d: "M9.88 9.88a3 3 0 1 0 4.24 4.24" }, null, -1),
 						createBaseVNode("path", { d: "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" }, null, -1),
 						createBaseVNode("path", { d: "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" }, null, -1),
@@ -6798,18 +7967,37 @@
 							y1: "2",
 							y2: "22"
 						}, null, -1)
-					])]))], 10, _hoisted_5$2)) : createCommentVNode("", true),
+					])]))], 10, _hoisted_4$2)) : createCommentVNode("", true),
 					createBaseVNode("span", {
 						class: "ml-auto min-w-0 truncate font-mono text-[11px] text-sp-faint",
 						title: record.value.contentType
-					}, toDisplayString(sizeLabel.value) + " · " + toDisplayString(record.value.contentType || "(无 content-type)"), 9, _hoisted_8$1),
-					createBaseVNode("div", _hoisted_9$1, [
+					}, toDisplayString(sizeLabel.value) + " · " + toDisplayString(record.value.contentType || "(无 content-type)"), 9, _hoisted_7$2),
+					createBaseVNode("div", _hoisted_8$1, [
+						tab.value !== "Headers" ? (openBlock(), createElementBlock("button", {
+							key: 0,
+							title: !fullBody.value ? "响应体为空,无可搜索内容" : unref(search).s.open ? "关闭搜索(Esc)" : "搜索响应体(Ctrl+F)",
+							class: normalizeClass(["flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40", unref(search).s.open ? "bg-sp-active/60 text-sp-fg" : "text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg"]),
+							disabled: !fullBody.value,
+							onClick: _cache[1] || (_cache[1] = ($event) => unref(search).s.open ? unref(search).close() : unref(search).open())
+						}, [..._cache[6] || (_cache[6] = [createBaseVNode("svg", {
+							class: "h-3.5 w-3.5",
+							viewBox: "0 0 24 24",
+							fill: "none",
+							stroke: "currentColor",
+							"stroke-width": "2",
+							"stroke-linecap": "round",
+							"stroke-linejoin": "round"
+						}, [createBaseVNode("circle", {
+							cx: "11",
+							cy: "11",
+							r: "8"
+						}), createBaseVNode("path", { d: "m21 21-4.3-4.3" })], -1)])], 10, _hoisted_9$1)) : createCommentVNode("", true),
 						createBaseVNode("button", {
 							title: !fullBody.value ? "响应体为空,无可复制内容" : copied.value ? "已复制" : "复制响应体",
 							class: normalizeClass(["flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40", copied.value ? "text-sp-ok" : "text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg"]),
 							disabled: !fullBody.value,
 							onClick: copyBody
-						}, [copied.value ? (openBlock(), createElementBlock("svg", _hoisted_11$1, [..._cache[4] || (_cache[4] = [createBaseVNode("path", { d: "M20 6 9 17l-5-5" }, null, -1)])])) : (openBlock(), createElementBlock("svg", _hoisted_12$1, [..._cache[5] || (_cache[5] = [createBaseVNode("rect", {
+						}, [copied.value ? (openBlock(), createElementBlock("svg", _hoisted_11$1, [..._cache[7] || (_cache[7] = [createBaseVNode("path", { d: "M20 6 9 17l-5-5" }, null, -1)])])) : (openBlock(), createElementBlock("svg", _hoisted_12$1, [..._cache[8] || (_cache[8] = [createBaseVNode("rect", {
 							width: "14",
 							height: "14",
 							x: "8",
@@ -6821,7 +8009,7 @@
 							class: "flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-sp-hover enabled:hover:text-sp-fg",
 							disabled: !fullBody.value,
 							onClick: downloadBody
-						}, [..._cache[6] || (_cache[6] = [createBaseVNode("svg", {
+						}, [..._cache[9] || (_cache[9] = [createBaseVNode("svg", {
 							class: "h-3.5 w-3.5",
 							viewBox: "0 0 24 24",
 							fill: "none",
@@ -6843,7 +8031,7 @@
 							title: "导出整条记录",
 							class: "flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg",
 							onClick: downloadRecord
-						}, [..._cache[7] || (_cache[7] = [createBaseVNode("svg", {
+						}, [..._cache[10] || (_cache[10] = [createBaseVNode("svg", {
 							class: "h-3.5 w-3.5",
 							viewBox: "0 0 24 24",
 							fill: "none",
@@ -6853,50 +8041,95 @@
 							"stroke-linejoin": "round"
 						}, [createBaseVNode("path", { d: "M5 12h14" }), createBaseVNode("path", { d: "m12 5 7 7-7 7" })], -1)])])
 					])
-				]), createBaseVNode("div", _hoisted_14$1, [tab.value === "JSON" ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_15$1, "正在从 IndexedDB 读取完整响应体…")) : parsed.value?.ok ? (openBlock(), createElementBlock("div", _hoisted_16, [parsed.value.large ? (openBlock(), createElementBlock("div", _hoisted_17, " 超大响应体已手动解析:" + toDisplayString(sizeLabel.value) + " · 耗时 " + toDisplayString(parseMs.value) + "ms(树已分批渲染,单层最多 300 项) ", 1)) : createCommentVNode("", true), createVNode(JsonTree_default, {
-					value: parsed.value.data,
-					depth: 0
-				}, null, 8, ["value"])])) : (openBlock(), createElementBlock("div", _hoisted_18, [
-					createBaseVNode("p", _hoisted_19, toDisplayString(parsed.value?.error || "响应体为空"), 1),
-					parsed.value?.nonJson ? (openBlock(), createElementBlock("p", _hoisted_20, "已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容")) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [parsed.value?.large ? (openBlock(), createElementBlock("p", _hoisted_21, " 树组件已做分批渲染,可直接解析查看;超过 " + toDisplayString(unref(fmtBytes)(HARD_WARN_LIMIT)) + " 时解析内存占用较大" + toDisplayString(fullBody.value.length > HARD_WARN_LIMIT ? `(当前 ${sizeLabel.value},建议下载文件)` : ""), 1)) : (openBlock(), createElementBlock("p", _hoisted_22, "该响应不是合法 JSON,可切换到 Raw / Headers 查看"))], 64)),
-					parsed.value?.nonJson ? (openBlock(), createElementBlock("button", {
-						key: 2,
-						class: "mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90",
-						onClick: _cache[1] || (_cache[1] = ($event) => tab.value = "Raw")
-					}, " 切换到 Raw 查看 ")) : parsed.value?.large && fullBody.value && !forceParsing.value ? (openBlock(), createElementBlock("button", {
-						key: 3,
-						class: "mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90",
-						onClick: parseLarge
-					}, " 解析 JSON 树(" + toDisplayString(sizeLabel.value) + toDisplayString(fullBody.value.length > HARD_WARN_LIMIT ? ",较慢" : "") + ") ", 1)) : forceParsing.value ? (openBlock(), createElementBlock("div", _hoisted_23, "解析中," + toDisplayString(sizeLabel.value) + " 体量约需几百毫秒…", 1)) : createCommentVNode("", true)
-				]))], 64)) : tab.value === "Raw" ? (openBlock(), createElementBlock(Fragment, { key: 1 }, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_24, "正在从 IndexedDB 读取完整响应体…")) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [rawTruncated.value ? (openBlock(), createElementBlock("div", _hoisted_25, [createBaseVNode("span", _hoisted_26, "仅渲染前 200KB(共 " + toDisplayString(sizeLabel.value) + "),完整内容请下载文件", 1), createBaseVNode("button", {
-					class: "text-[11px] text-sp-warn underline hover:text-sp-warn",
-					onClick: downloadBody
-				}, "下载完整文件")])) : createCommentVNode("", true), createBaseVNode("pre", _hoisted_27, toDisplayString(rawText.value || "(空响应体)"), 1)], 64))], 64)) : (openBlock(), createElementBlock("div", _hoisted_28, [
-					createBaseVNode("section", null, [_cache[13] || (_cache[13] = createBaseVNode("h3", { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" }, "请求", -1)), createBaseVNode("div", _hoisted_29, [
-						createBaseVNode("div", _hoisted_30, [_cache[8] || (_cache[8] = createBaseVNode("span", { class: "text-sp-faint" }, "URL:", -1)), createBaseVNode("span", _hoisted_31, toDisplayString(record.value.url), 1)]),
-						createBaseVNode("div", null, [
-							_cache[9] || (_cache[9] = createBaseVNode("span", { class: "text-sp-faint" }, "方法:", -1)),
-							createBaseVNode("span", _hoisted_32, toDisplayString(record.value.method), 1),
-							_cache[10] || (_cache[10] = createBaseVNode("span", { class: "ml-3 text-sp-faint" }, "来源:", -1)),
-							createBaseVNode("span", _hoisted_33, toDisplayString(record.value.source), 1),
-							_cache[11] || (_cache[11] = createBaseVNode("span", { class: "ml-3 text-sp-faint" }, "耗时:", -1)),
-							createBaseVNode("span", _hoisted_34, toDisplayString(record.value.duration) + "ms", 1)
-						]),
-						record.value.reqBody ? (openBlock(), createElementBlock("div", _hoisted_35, [_cache[12] || (_cache[12] = createBaseVNode("span", { class: "text-sp-faint" }, "请求体:", -1)), prettyReqBody.value ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [createBaseVNode("pre", _hoisted_36, toDisplayString(prettyReqBody.value.slice(0, PRETTY_REQ_LIMIT)), 1), prettyReqTruncated.value ? (openBlock(), createElementBlock("div", _hoisted_37, "请求体较大,格式化后仅渲染前 " + toDisplayString(unref(fmtBytes)(PRETTY_REQ_LIMIT)) + ",完整内容请用顶栏「导出整条记录」", 1)) : createCommentVNode("", true)], 64)) : (openBlock(), createElementBlock("span", _hoisted_38, toDisplayString(record.value.reqBody.slice(0, 2e3)), 1))])) : createCommentVNode("", true)
-					])]),
-					createBaseVNode("section", null, [createBaseVNode("h3", _hoisted_39, "响应头(" + toDisplayString(record.value.resHeaders.length) + ")", 1), createBaseVNode("div", _hoisted_40, [(openBlock(true), createElementBlock(Fragment, null, renderList(record.value.resHeaders, (h) => {
-						return openBlock(), createElementBlock("div", {
-							key: h.name,
-							class: "flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0"
-						}, [createBaseVNode("span", _hoisted_41, toDisplayString(h.name), 1), createBaseVNode("span", { class: normalizeClass(["min-w-0 break-all", headerMasked(h) ? "text-sp-warn/80" : "text-sp-muted"]) }, toDisplayString(headerMasked(h) ? unref(MASK) : h.value), 3)]);
-					}), 128)), !record.value.resHeaders.length ? (openBlock(), createElementBlock("div", _hoisted_42, "(无)")) : createCommentVNode("", true)])]),
-					createBaseVNode("section", null, [createBaseVNode("h3", _hoisted_43, "请求头(" + toDisplayString(record.value.reqHeaders.length) + ")", 1), createBaseVNode("div", _hoisted_44, [(openBlock(true), createElementBlock(Fragment, null, renderList(record.value.reqHeaders, (h) => {
-						return openBlock(), createElementBlock("div", {
-							key: h.name,
-							class: "flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0"
-						}, [createBaseVNode("span", _hoisted_45, toDisplayString(h.name), 1), createBaseVNode("span", { class: normalizeClass(["min-w-0 break-all", headerMasked(h) ? "text-sp-warn/80" : "text-sp-muted"]) }, toDisplayString(headerMasked(h) ? unref(MASK) : h.value), 3)]);
-					}), 128)), !record.value.reqHeaders.length ? (openBlock(), createElementBlock("div", _hoisted_46, "(无)")) : createCommentVNode("", true)])])
-				]))])])) : (openBlock(), createElementBlock("div", _hoisted_47, [..._cache[14] || (_cache[14] = [createBaseVNode("div", { class: "text-center" }, [createBaseVNode("svg", {
+				]), createBaseVNode("div", _hoisted_14$1, [
+					unref(search).s.open && tab.value !== "Headers" ? (openBlock(), createBlock(BodySearch_default, {
+						key: 0,
+						s: unref(search).s,
+						total: unref(search).total.value,
+						"can-scope": unref(search).canScope.value,
+						onNext: unref(search).next,
+						onPrev: unref(search).prev,
+						onClose: unref(search).close
+					}, null, 8, [
+						"s",
+						"total",
+						"can-scope",
+						"onNext",
+						"onPrev",
+						"onClose"
+					])) : createCommentVNode("", true),
+					unref(search).s.open && unref(search).s.showList && idx.value && unref(search).s.offsets.length ? (openBlock(), createBlock(HitList_default, {
+						key: 1,
+						idx: idx.value,
+						text: fullBody.value,
+						hits: unref(search).s.offsets,
+						lens: unref(search).s.lens,
+						active: unref(search).s.active,
+						onSelect: _cache[2] || (_cache[2] = ($event) => unref(search).s.active = $event),
+						onLocate: locateInTree
+					}, null, 8, [
+						"idx",
+						"text",
+						"hits",
+						"lens",
+						"active"
+					])) : createCommentVNode("", true),
+					tab.value === "JSON" ? (openBlock(), createElementBlock("div", _hoisted_15$1, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_16, "正在从 IndexedDB 读取完整响应体…")) : treeCtx.value ? (openBlock(), createElementBlock("div", _hoisted_17, [fullBody.value.length > PARSE_LIMIT ? (openBlock(), createElementBlock("div", _hoisted_18, " 超大响应体索引树:" + toDisplayString(sizeLabel.value) + " · " + toDisplayString(treeCtx.value.idx.count) + " 节点 · 构建 " + toDisplayString(buildMs.value) + "ms(只记偏移不解析对象,单层最多 300 项分批渲染) ", 1)) : createCommentVNode("", true), createVNode(JsonIndexTree_default, {
+						ref_key: "treeRef",
+						ref: treeRef,
+						ctx: treeCtx.value,
+						node: 0,
+						depth: 0
+					}, null, 8, ["ctx"])])) : (openBlock(), createElementBlock("div", _hoisted_19, [
+						createBaseVNode("p", _hoisted_20, toDisplayString(idxError.value || (building.value ? "" : "响应体为空")), 1),
+						nonJson.value ? (openBlock(), createElementBlock("p", _hoisted_21, "已按非 JSON 响应处理,可在 Raw / Headers 查看原始内容")) : !idxError.value && fullBody.value ? (openBlock(), createElementBlock("p", _hoisted_22, " 响应体超过 " + toDisplayString(unref(fmtBytes)(PARSE_LIMIT)) + ",未自动构建 JSON 索引树;搜索响应体不受此限制,无需建树即可搜(Ctrl+F) ", 1)) : createCommentVNode("", true),
+						building.value ? (openBlock(), createElementBlock("div", _hoisted_23, [createBaseVNode("span", null, "正在构建索引," + toDisplayString(sizeLabel.value) + " 体量约需 1~2 秒…", 1), createBaseVNode("span", _hoisted_24, toDisplayString(Math.round(buildProgress.value * 100)) + "%", 1)])) : nonJson.value ? (openBlock(), createElementBlock("button", {
+							key: 3,
+							class: "mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90",
+							onClick: _cache[3] || (_cache[3] = ($event) => tab.value = "Raw")
+						}, " 切换到 Raw 查看 ")) : !idxError.value && fullBody.value ? (openBlock(), createElementBlock("button", {
+							key: 4,
+							class: "mt-3 rounded-md bg-sp-accent-solid px-3 py-1.5 text-xs text-sp-on-accent transition-colors hover:opacity-90",
+							onClick: buildIndex
+						}, " 构建 JSON 索引树(" + toDisplayString(sizeLabel.value) + ") ", 1)) : createCommentVNode("", true)
+					]))])) : tab.value === "Raw" ? (openBlock(), createElementBlock(Fragment, { key: 3 }, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_25, "正在从 IndexedDB 读取完整响应体…")) : (openBlock(), createBlock(RawView_default, {
+						key: 1,
+						text: fullBody.value,
+						hits: unref(search).s.offsets,
+						lens: unref(search).s.lens,
+						active: unref(search).s.active
+					}, null, 8, [
+						"text",
+						"hits",
+						"lens",
+						"active"
+					]))], 64)) : (openBlock(), createElementBlock("div", _hoisted_26, [createBaseVNode("div", _hoisted_27, [
+						createBaseVNode("section", null, [_cache[16] || (_cache[16] = createBaseVNode("h3", { class: "mb-1.5 text-[11px] font-semibold tracking-wider text-sp-faint uppercase" }, "请求", -1)), createBaseVNode("div", _hoisted_28, [
+							createBaseVNode("div", _hoisted_29, [_cache[11] || (_cache[11] = createBaseVNode("span", { class: "text-sp-faint" }, "URL:", -1)), createBaseVNode("span", _hoisted_30, toDisplayString(record.value.url), 1)]),
+							createBaseVNode("div", null, [
+								_cache[12] || (_cache[12] = createBaseVNode("span", { class: "text-sp-faint" }, "方法:", -1)),
+								createBaseVNode("span", _hoisted_31, toDisplayString(record.value.method), 1),
+								_cache[13] || (_cache[13] = createBaseVNode("span", { class: "ml-3 text-sp-faint" }, "来源:", -1)),
+								createBaseVNode("span", _hoisted_32, toDisplayString(record.value.source), 1),
+								_cache[14] || (_cache[14] = createBaseVNode("span", { class: "ml-3 text-sp-faint" }, "耗时:", -1)),
+								createBaseVNode("span", _hoisted_33, toDisplayString(record.value.duration) + "ms", 1)
+							]),
+							record.value.reqBody ? (openBlock(), createElementBlock("div", _hoisted_34, [_cache[15] || (_cache[15] = createBaseVNode("span", { class: "text-sp-faint" }, "请求体:", -1)), prettyReqBody.value ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [createBaseVNode("pre", _hoisted_35, toDisplayString(prettyReqBody.value.slice(0, PRETTY_REQ_LIMIT)), 1), prettyReqTruncated.value ? (openBlock(), createElementBlock("div", _hoisted_36, "请求体较大,格式化后仅渲染前 " + toDisplayString(unref(fmtBytes)(PRETTY_REQ_LIMIT)) + ",完整内容请用顶栏「导出整条记录」", 1)) : createCommentVNode("", true)], 64)) : (openBlock(), createElementBlock("span", _hoisted_37, toDisplayString(record.value.reqBody.slice(0, 2e3)), 1))])) : createCommentVNode("", true)
+						])]),
+						createBaseVNode("section", null, [createBaseVNode("h3", _hoisted_38, "响应头(" + toDisplayString(record.value.resHeaders.length) + ")", 1), createBaseVNode("div", _hoisted_39, [(openBlock(true), createElementBlock(Fragment, null, renderList(record.value.resHeaders, (h) => {
+							return openBlock(), createElementBlock("div", {
+								key: h.name,
+								class: "flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0"
+							}, [createBaseVNode("span", _hoisted_40, toDisplayString(h.name), 1), createBaseVNode("span", { class: normalizeClass(["min-w-0 break-all", headerMasked(h) ? "text-sp-warn/80" : "text-sp-muted"]) }, toDisplayString(headerMasked(h) ? unref(MASK) : h.value), 3)]);
+						}), 128)), !record.value.resHeaders.length ? (openBlock(), createElementBlock("div", _hoisted_41, "(无)")) : createCommentVNode("", true)])]),
+						createBaseVNode("section", null, [createBaseVNode("h3", _hoisted_42, "请求头(" + toDisplayString(record.value.reqHeaders.length) + ")", 1), createBaseVNode("div", _hoisted_43, [(openBlock(true), createElementBlock(Fragment, null, renderList(record.value.reqHeaders, (h) => {
+							return openBlock(), createElementBlock("div", {
+								key: h.name,
+								class: "flex gap-3 border-b border-sp-line px-3 py-1.5 font-mono text-xs last:border-b-0"
+							}, [createBaseVNode("span", _hoisted_44, toDisplayString(h.name), 1), createBaseVNode("span", { class: normalizeClass(["min-w-0 break-all", headerMasked(h) ? "text-sp-warn/80" : "text-sp-muted"]) }, toDisplayString(headerMasked(h) ? unref(MASK) : h.value), 3)]);
+						}), 128)), !record.value.reqHeaders.length ? (openBlock(), createElementBlock("div", _hoisted_45, "(无)")) : createCommentVNode("", true)])])
+					])]))
+				])], 32)) : (openBlock(), createElementBlock("div", _hoisted_46, [..._cache[17] || (_cache[17] = [createBaseVNode("div", { class: "text-center" }, [createBaseVNode("svg", {
 					class: "mx-auto h-10 w-10 text-sp-ghost",
 					viewBox: "0 0 24 24",
 					fill: "none",
@@ -7055,6 +8288,12 @@
 					return r.url.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || String(r.status).includes(q);
 				});
 			});
+			function onKeydown(e) {
+				if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+					e.preventDefault();
+					requestBodySearch();
+				}
+			}
 			const methodOptions = computed(() => [...new Set(store.records.map((r) => r.method))].sort());
 			function onClose() {
 				if (props.popout) emit("close");
@@ -7080,7 +8319,11 @@
 				await db.clear();
 			}
 			return (_ctx, _cache) => {
-				return openBlock(), createElementBlock("div", mergeProps(unref(themeAttrs), { class: ["sp-root flex flex-col bg-sp-bg font-sans text-sp-fg", __props.popout ? "h-full w-full" : "fixed inset-y-0 right-0 z-[2147483647] w-[840px] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-sp-border"] }), [
+				return openBlock(), createElementBlock("div", mergeProps(unref(themeAttrs), {
+					class: ["sp-root flex flex-col bg-sp-bg font-sans text-sp-fg outline-none", __props.popout ? "h-full w-full" : "fixed inset-y-0 right-0 z-[2147483647] w-[840px] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-sp-border"],
+					tabindex: "-1",
+					onKeydown
+				}), [
 					createBaseVNode("header", _hoisted_1$1, [
 						createBaseVNode("div", _hoisted_2$1, [
 							createBaseVNode("img", {
@@ -7251,7 +8494,7 @@
 			};
 		}
 	});
-	var main_default = "/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */\n@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-rotate-x:initial;--tw-rotate-y:initial;--tw-rotate-z:initial;--tw-skew-x:initial;--tw-skew-y:initial;--tw-space-y-reverse:0;--tw-border-style:solid;--tw-font-weight:initial;--tw-tracking:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-outline-style:solid;--tw-blur:initial;--tw-brightness:initial;--tw-contrast:initial;--tw-grayscale:initial;--tw-hue-rotate:initial;--tw-invert:initial;--tw-opacity:initial;--tw-saturate:initial;--tw-sepia:initial;--tw-drop-shadow:initial;--tw-drop-shadow-color:initial;--tw-drop-shadow-alpha:100%;--tw-drop-shadow-size:initial;--tw-backdrop-blur:initial;--tw-backdrop-brightness:initial;--tw-backdrop-contrast:initial;--tw-backdrop-grayscale:initial;--tw-backdrop-hue-rotate:initial;--tw-backdrop-invert:initial;--tw-backdrop-opacity:initial;--tw-backdrop-saturate:initial;--tw-backdrop-sepia:initial;--tw-ease:initial;--tw-scale-x:1;--tw-scale-y:1;--tw-scale-z:1}}}@layer theme{:root,:host{--font-sans:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";--font-mono:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace;--color-orange-400:oklch(75% .183 55.934);--color-orange-500:oklch(70.5% .213 47.604);--color-amber-200:oklch(92.4% .12 95.746);--color-amber-300:oklch(87.9% .169 91.605);--color-amber-400:oklch(82.8% .189 84.429);--color-amber-500:oklch(76.9% .188 70.08);--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-400:oklch(76.5% .177 163.223);--color-emerald-500:oklch(69.6% .17 162.48);--color-sky-300:oklch(82.8% .111 230.318);--color-sky-400:oklch(74.6% .16 232.661);--color-sky-500:oklch(68.5% .169 237.323);--color-sky-600:oklch(58.8% .158 241.966);--color-blue-300:oklch(80.9% .105 251.813);--color-blue-400:oklch(70.7% .165 254.624);--color-blue-500:oklch(62.3% .214 259.815);--color-violet-400:oklch(70.2% .183 293.541);--color-violet-500:oklch(60.6% .25 292.717);--color-rose-400:oklch(71.2% .194 13.428);--color-rose-500:oklch(64.5% .246 16.439);--color-zinc-100:oklch(96.7% .001 286.375);--color-zinc-200:oklch(92% .004 286.32);--color-zinc-300:oklch(87.1% .006 286.286);--color-zinc-400:oklch(70.5% .015 286.067);--color-zinc-500:oklch(55.2% .016 285.938);--color-zinc-600:oklch(44.2% .017 285.786);--color-zinc-700:oklch(37% .013 285.805);--color-zinc-800:oklch(27.4% .006 286.033);--color-zinc-900:oklch(21% .006 285.885);--color-zinc-950:oklch(14.1% .005 285.823);--color-black:#000;--color-white:#fff;--spacing:.25rem;--container-md:28rem;--container-3xl:48rem;--text-xs:.75rem;--text-xs--line-height:calc(1 / .75);--text-sm:.875rem;--text-sm--line-height:calc(1.25 / .875);--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--tracking-wider:.05em;--radius-md:.375rem;--radius-lg:.5rem;--radius-xl:.75rem;--ease-out:cubic-bezier(0, 0, .2, 1);--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1);--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono);--color-sp-bg:var(--sp-bg);--color-sp-elev:var(--sp-elev);--color-sp-input:var(--sp-input);--color-sp-active:var(--sp-active);--color-sp-hover:var(--sp-hover);--color-sp-border:var(--sp-border);--color-sp-line:var(--sp-line);--color-sp-inset:var(--sp-inset);--color-sp-mask:var(--sp-mask);--color-sp-fg:var(--sp-fg);--color-sp-body:var(--sp-body);--color-sp-muted:var(--sp-muted);--color-sp-faint:var(--sp-faint);--color-sp-ghost:var(--sp-ghost);--color-sp-accent:var(--sp-accent);--color-sp-accent-fg:var(--sp-accent-fg);--color-sp-accent-solid:var(--sp-accent-solid);--color-sp-on-accent:var(--sp-on-accent);--color-sp-ok:var(--sp-ok);--color-sp-info:var(--sp-info);--color-sp-warn:var(--sp-warn);--color-sp-err:var(--sp-err);--color-sp-bool:var(--sp-bool)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}}@layer components;@layer utilities{.pointer-events-none{pointer-events:none}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.static{position:static}.inset-0{inset:0}.inset-y-0{inset-block:0}.top-6{top:calc(var(--spacing) * 6)}.top-full{top:100%}.right-0{right:0}.right-5{right:calc(var(--spacing) * 5)}.bottom-5{bottom:calc(var(--spacing) * 5)}.bottom-8{bottom:calc(var(--spacing) * 8)}.left-1{left:var(--spacing)}.left-1\\/2{left:50%}.z-10{z-index:10}.z-20{z-index:20}.z-\\[2147483647\\]{z-index:2147483647}.container{width:100%}@media (width>=40rem){.container{max-width:40rem}}@media (width>=48rem){.container{max-width:48rem}}@media (width>=64rem){.container{max-width:64rem}}@media (width>=80rem){.container{max-width:80rem}}@media (width>=96rem){.container{max-width:96rem}}.mx-auto{margin-inline:auto}.my-0{margin-block:0}.my-0\\.5{margin-block:calc(var(--spacing) * .5)}.mt-0{margin-top:0}.mt-0\\.5{margin-top:calc(var(--spacing) * .5)}.mt-1{margin-top:var(--spacing)}.mt-1\\.5{margin-top:calc(var(--spacing) * 1.5)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-2\\.5{margin-top:calc(var(--spacing) * 2.5)}.mt-3{margin-top:calc(var(--spacing) * 3)}.mb-1{margin-bottom:var(--spacing)}.mb-1\\.5{margin-bottom:calc(var(--spacing) * 1.5)}.mb-3{margin-bottom:calc(var(--spacing) * 3)}.ml-2{margin-left:calc(var(--spacing) * 2)}.ml-3{margin-left:calc(var(--spacing) * 3)}.ml-4{margin-left:calc(var(--spacing) * 4)}.ml-auto{margin-left:auto}.flex{display:flex}.grid{display:grid}.table{display:table}.h-1{height:var(--spacing)}.h-1\\.5{height:calc(var(--spacing) * 1.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-5{height:calc(var(--spacing) * 5)}.h-7{height:calc(var(--spacing) * 7)}.h-8{height:calc(var(--spacing) * 8)}.h-10{height:calc(var(--spacing) * 10)}.h-12{height:calc(var(--spacing) * 12)}.h-48{height:calc(var(--spacing) * 48)}.h-\\[18px\\]{height:18px}.h-full{height:100%}.max-h-72{max-height:calc(var(--spacing) * 72)}.max-h-\\[80vh\\]{max-height:80vh}.min-h-0{min-height:0}.w-1{width:var(--spacing)}.w-1\\.5{width:calc(var(--spacing) * 1.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-5{width:calc(var(--spacing) * 5)}.w-7{width:calc(var(--spacing) * 7)}.w-8{width:calc(var(--spacing) * 8)}.w-10{width:calc(var(--spacing) * 10)}.w-44{width:calc(var(--spacing) * 44)}.w-48{width:calc(var(--spacing) * 48)}.w-\\[18px\\]{width:18px}.w-\\[320px\\]{width:320px}.w-\\[840px\\]{width:840px}.w-full{width:100%}.w-max{width:max-content}.max-w-3xl{max-width:var(--container-3xl)}.max-w-\\[96vw\\]{max-width:96vw}.max-w-md{max-width:var(--container-md)}.min-w-0{min-width:0}.min-w-5{min-width:calc(var(--spacing) * 5)}.flex-1{flex:1}.shrink-0{flex-shrink:0}.-translate-x-1{--tw-translate-x:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-x-1\\/2{--tw-translate-x:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1{--tw-translate-y:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1\\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.rotate-90{rotate:90deg}.transform{transform:var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )}.cursor-grab{cursor:grab}.cursor-grabbing{cursor:grabbing}.cursor-pointer{cursor:pointer}.touch-none{touch-action:none}.resize{resize:both}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.flex-col{flex-direction:column}.items-baseline{align-items:baseline}.items-center{align-items:center}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.gap-0{gap:0}.gap-0\\.5{gap:calc(var(--spacing) * .5)}.gap-1{gap:var(--spacing)}.gap-1\\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-3{gap:calc(var(--spacing) * 3)}:where(.space-y-1>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(var(--spacing) * var(--tw-space-y-reverse));margin-block-end:calc(var(--spacing) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-1\\.5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 1.5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-4>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)))}.truncate{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.rounded{border-radius:.25rem}.rounded-full{border-radius:2147483647px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-md{border-radius:var(--radius-md)}.rounded-xl{border-radius:var(--radius-xl)}.border{border-style:var(--tw-border-style);border-width:1px}.border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-l{border-left-style:var(--tw-border-style);border-left-width:1px}.border-l-2{border-left-style:var(--tw-border-style);border-left-width:2px}.border-amber-500{border-color:var(--color-amber-500)}.border-blue-500{border-color:var(--color-blue-500)}.border-sp-accent{border-color:var(--sp-accent)}.border-sp-border{border-color:var(--sp-border)}.border-sp-line{border-color:var(--sp-line)}.border-sp-warn,.border-sp-warn\\/20{border-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.border-sp-warn\\/20{border-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.border-transparent{border-color:#0000}.border-white{border-color:var(--color-white)}.bg-amber-400{background-color:var(--color-amber-400)}.bg-amber-500{background-color:var(--color-amber-500)}.bg-black{background-color:var(--color-black)}.bg-blue-500{background-color:var(--color-blue-500)}.bg-emerald-400{background-color:var(--color-emerald-400)}.bg-emerald-500{background-color:var(--color-emerald-500)}.bg-orange-500{background-color:var(--color-orange-500)}.bg-rose-500{background-color:var(--color-rose-500)}.bg-sky-500{background-color:var(--color-sky-500)}.bg-sky-600{background-color:var(--color-sky-600)}.bg-sp-accent{background-color:var(--sp-accent)}.bg-sp-accent-solid{background-color:var(--sp-accent-solid)}.bg-sp-accent\\/10{background-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.bg-sp-accent\\/10{background-color:color-mix(in oklab, var(--sp-accent) 10%, transparent)}}.bg-sp-active,.bg-sp-active\\/60{background-color:var(--sp-active)}@supports (color:color-mix(in lab, red, red)){.bg-sp-active\\/60{background-color:color-mix(in oklab, var(--sp-active) 60%, transparent)}}.bg-sp-bg,.bg-sp-bg\\/90{background-color:var(--sp-bg)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bg\\/90{background-color:color-mix(in oklab, var(--sp-bg) 90%, transparent)}}.bg-sp-bool,.bg-sp-bool\\/15{background-color:var(--sp-bool)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bool\\/15{background-color:color-mix(in oklab, var(--sp-bool) 15%, transparent)}}.bg-sp-elev,.bg-sp-elev\\/60{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.bg-sp-elev\\/60{background-color:color-mix(in oklab, var(--sp-elev) 60%, transparent)}}.bg-sp-err,.bg-sp-err\\/15{background-color:var(--sp-err)}@supports (color:color-mix(in lab, red, red)){.bg-sp-err\\/15{background-color:color-mix(in oklab, var(--sp-err) 15%, transparent)}}.bg-sp-faint{background-color:var(--sp-faint)}.bg-sp-ghost,.bg-sp-ghost\\/15{background-color:var(--sp-ghost)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ghost\\/15{background-color:color-mix(in oklab, var(--sp-ghost) 15%, transparent)}}.bg-sp-hover{background-color:var(--sp-hover)}.bg-sp-info,.bg-sp-info\\/10{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/10{background-color:color-mix(in oklab, var(--sp-info) 10%, transparent)}}.bg-sp-info\\/15{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/15{background-color:color-mix(in oklab, var(--sp-info) 15%, transparent)}}.bg-sp-input,.bg-sp-input\\/60{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/60{background-color:color-mix(in oklab, var(--sp-input) 60%, transparent)}}.bg-sp-input\\/80{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/80{background-color:color-mix(in oklab, var(--sp-input) 80%, transparent)}}.bg-sp-inset{background-color:var(--sp-inset)}.bg-sp-mask{background-color:var(--sp-mask)}.bg-sp-ok,.bg-sp-ok\\/15{background-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ok\\/15{background-color:color-mix(in oklab, var(--sp-ok) 15%, transparent)}}.bg-sp-warn,.bg-sp-warn\\/10{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/10{background-color:color-mix(in oklab, var(--sp-warn) 10%, transparent)}}.bg-sp-warn\\/15{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/15{background-color:color-mix(in oklab, var(--sp-warn) 15%, transparent)}}.bg-transparent{background-color:#0000}.bg-violet-500{background-color:var(--color-violet-500)}.bg-zinc-500{background-color:var(--color-zinc-500)}.bg-zinc-600{background-color:var(--color-zinc-600)}.bg-zinc-800{background-color:var(--color-zinc-800)}.bg-zinc-900{background-color:var(--color-zinc-900)}.bg-zinc-950{background-color:var(--color-zinc-950)}.p-0{padding:0}.p-0\\.5{padding:calc(var(--spacing) * .5)}.p-2{padding:calc(var(--spacing) * 2)}.p-3{padding:calc(var(--spacing) * 3)}.p-4{padding:calc(var(--spacing) * 4)}.p-8{padding:calc(var(--spacing) * 8)}.px-1{padding-inline:var(--spacing)}.px-1\\.5{padding-inline:calc(var(--spacing) * 1.5)}.px-2{padding-inline:calc(var(--spacing) * 2)}.px-2\\.5{padding-inline:calc(var(--spacing) * 2.5)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-4{padding-inline:calc(var(--spacing) * 4)}.px-6{padding-inline:calc(var(--spacing) * 6)}.py-0{padding-block:0}.py-0\\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-1\\.5{padding-block:calc(var(--spacing) * 1.5)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-2\\.5{padding-block:calc(var(--spacing) * 2.5)}.py-8{padding-block:calc(var(--spacing) * 8)}.pr-3{padding-right:calc(var(--spacing) * 3)}.pr-4{padding-right:calc(var(--spacing) * 4)}.pb-0{padding-bottom:0}.pb-0\\.5{padding-bottom:calc(var(--spacing) * .5)}.pl-2{padding-left:calc(var(--spacing) * 2)}.pl-2\\.5{padding-left:calc(var(--spacing) * 2.5)}.pl-3{padding-left:calc(var(--spacing) * 3)}.pl-4{padding-left:calc(var(--spacing) * 4)}.text-center{text-align:center}.font-mono{font-family:var(--font-mono)}.font-sans{font-family:var(--font-sans)}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.text-\\[10px\\]{font-size:10px}.text-\\[11px\\]{font-size:11px}.font-bold{--tw-font-weight:var(--font-weight-bold);font-weight:var(--font-weight-bold)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-normal{--tw-font-weight:var(--font-weight-normal);font-weight:var(--font-weight-normal)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.tracking-wider{--tw-tracking:var(--tracking-wider);letter-spacing:var(--tracking-wider)}.break-all{word-break:break-all}.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.text-amber-300{color:var(--color-amber-300)}.text-amber-400{color:var(--color-amber-400)}.text-blue-300{color:var(--color-blue-300)}.text-blue-400{color:var(--color-blue-400)}.text-emerald-300{color:var(--color-emerald-300)}.text-emerald-400{color:var(--color-emerald-400)}.text-orange-400{color:var(--color-orange-400)}.text-rose-400{color:var(--color-rose-400)}.text-sky-300{color:var(--color-sky-300)}.text-sky-400{color:var(--color-sky-400)}.text-sp-accent-fg{color:var(--sp-accent-fg)}.text-sp-body{color:var(--sp-body)}.text-sp-bool{color:var(--sp-bool)}.text-sp-err{color:var(--sp-err)}.text-sp-faint{color:var(--sp-faint)}.text-sp-fg{color:var(--sp-fg)}.text-sp-ghost{color:var(--sp-ghost)}.text-sp-info{color:var(--sp-info)}.text-sp-muted{color:var(--sp-muted)}.text-sp-ok{color:var(--sp-ok)}.text-sp-on-accent{color:var(--sp-on-accent)}.text-sp-warn,.text-sp-warn\\/80{color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.text-sp-warn\\/80{color:color-mix(in oklab, var(--sp-warn) 80%, transparent)}}.text-violet-400{color:var(--color-violet-400)}.text-white{color:var(--color-white)}.text-zinc-100{color:var(--color-zinc-100)}.text-zinc-200{color:var(--color-zinc-200)}.text-zinc-300{color:var(--color-zinc-300)}.text-zinc-400{color:var(--color-zinc-400)}.text-zinc-500{color:var(--color-zinc-500)}.text-zinc-600{color:var(--color-zinc-600)}.text-zinc-700{color:var(--color-zinc-700)}.text-zinc-800{color:var(--color-zinc-800)}.capitalize{text-transform:capitalize}.uppercase{text-transform:uppercase}.underline{text-decoration-line:underline}.opacity-70{opacity:.7}.shadow{--tw-shadow:0 1px 3px 0 var(--tw-shadow-color,#0000001a), 0 1px 2px -1px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px var(--tw-shadow-color,#00000040);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px var(--tw-shadow-color,#0000001a), 0 4px 6px -4px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-2{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-black{--tw-shadow-color:#000}@supports (color:color-mix(in lab, red, red)){.shadow-black{--tw-shadow-color:color-mix(in oklab, var(--color-black) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/40{--tw-shadow-color:#0006}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/40{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 40%, transparent) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/60{--tw-shadow-color:#0009}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/60{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 60%, transparent) var(--tw-shadow-alpha), transparent)}}.ring-amber-500{--tw-ring-color:var(--color-amber-500)}.ring-blue-500{--tw-ring-color:var(--color-blue-500)}.ring-emerald-500{--tw-ring-color:var(--color-emerald-500)}.ring-sky-500{--tw-ring-color:var(--color-sky-500)}.ring-sp-accent,.ring-sp-accent\\/60{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/60{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.ring-sp-border{--tw-ring-color:var(--sp-border)}.ring-sp-fg{--tw-ring-color:var(--sp-fg)}.ring-sp-info,.ring-sp-info\\/30{--tw-ring-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.ring-sp-info\\/30{--tw-ring-color:color-mix(in oklab, var(--sp-info) 30%, transparent)}}.ring-sp-ok,.ring-sp-ok\\/40{--tw-ring-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.ring-sp-ok\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-ok) 40%, transparent)}}.ring-sp-warn,.ring-sp-warn\\/30{--tw-ring-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.ring-sp-warn\\/30{--tw-ring-color:color-mix(in oklab, var(--sp-warn) 30%, transparent)}}.ring-sp-warn\\/40{--tw-ring-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.ring-sp-warn\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-warn) 40%, transparent)}}.ring-transparent{--tw-ring-color:transparent}.ring-white{--tw-ring-color:var(--color-white)}.ring-offset-2{--tw-ring-offset-width:2px;--tw-ring-offset-shadow:var(--tw-ring-inset, ) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color)}.ring-offset-sp-elev{--tw-ring-offset-color:var(--sp-elev)}.outline{outline-style:var(--tw-outline-style);outline-width:1px}.filter{filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, )}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-all{transition-property:all;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-transform{transition-property:transform,translate,scale,rotate;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-none{transition-property:none}.ease-out{--tw-ease:var(--ease-out);transition-timing-function:var(--ease-out)}.outline-none{--tw-outline-style:none;outline-style:none}.select-none{-webkit-user-select:none;user-select:none}.placeholder\\:text-sp-faint::placeholder{color:var(--sp-faint)}.last\\:border-b-0:last-child{border-bottom-style:var(--tw-border-style);border-bottom-width:0}.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}@media (hover:hover){.hover\\:scale-105:hover{--tw-scale-x:105%;--tw-scale-y:105%;--tw-scale-z:105%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:scale-110:hover{--tw-scale-x:110%;--tw-scale-y:110%;--tw-scale-z:110%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:bg-sp-elev\\/90:hover{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.hover\\:bg-sp-elev\\/90:hover{background-color:color-mix(in oklab, var(--sp-elev) 90%, transparent)}}.hover\\:bg-sp-hover:hover{background-color:var(--sp-hover)}.hover\\:text-sp-accent-fg:hover{color:var(--sp-accent-fg)}.hover\\:text-sp-fg:hover{color:var(--sp-fg)}.hover\\:text-sp-warn:hover{color:var(--sp-warn)}.hover\\:underline:hover{text-decoration-line:underline}.hover\\:opacity-90:hover{opacity:.9}}.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.active\\:scale-95:active{--tw-scale-x:95%;--tw-scale-y:95%;--tw-scale-z:95%;scale:var(--tw-scale-x) var(--tw-scale-y)}@media (hover:hover){.enabled\\:hover\\:bg-sp-hover:enabled:hover{background-color:var(--sp-hover)}.enabled\\:hover\\:text-sp-fg:enabled:hover{color:var(--sp-fg)}}.disabled\\:cursor-not-allowed:disabled{cursor:not-allowed}.disabled\\:opacity-30:disabled{opacity:.3}.disabled\\:opacity-40:disabled{opacity:.4}@media (hover:hover){.disabled\\:hover\\:bg-transparent:disabled:hover{background-color:#0000}}}:host{--sp-bg:#09090b;--sp-elev:#18181b;--sp-input:#27272a;--sp-active:#52525b;--sp-hover:#ffffff0d;--sp-border:#ffffff1a;--sp-line:#ffffff0d;--sp-inset:#0000004d;--sp-mask:#000000b3;--sp-fg:#e4e4e7;--sp-body:#d4d4d8;--sp-muted:#a1a1aa;--sp-faint:#71717a;--sp-ghost:#52525b;--sp-scrollbar:#3f3f46;--sp-scrollbar-hover:#52525b;--sp-ok:#34d399;--sp-info:#7dd3fc;--sp-warn:#fbbf24;--sp-err:#fb7185;--sp-bool:#c084fc;--sp-on-accent:#fff;--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--tw-border-style:solid}.sp-root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}[data-sp-mode=light]{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light;--sp-bg:#fff;--sp-elev:#f4f4f5;--sp-input:#e4e4e7;--sp-active:#d4d4d8;--sp-hover:#0000000d;--sp-border:#0000001a;--sp-line:#0000000f;--sp-inset:#0000000d;--sp-mask:#00000073;--sp-fg:#18181b;--sp-body:#3f3f46;--sp-muted:#52525b;--sp-faint:#71717a;--sp-ghost:#a1a1aa;--sp-scrollbar:#c4c4c8;--sp-scrollbar-hover:#a1a1aa;--sp-ok:#059669;--sp-info:#0369a1;--sp-warn:#b45309;--sp-err:#e11d48;--sp-bool:#7e22ce}[data-sp-accent=blue]{--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb}[data-sp-accent=violet]{--sp-accent:#8b5cf6;--sp-accent-fg:#c4b5fd;--sp-accent-solid:#7c3aed}[data-sp-accent=teal]{--sp-accent:#14b8a6;--sp-accent-fg:#5eead4;--sp-accent-solid:#0d9488}[data-sp-accent=orange]{--sp-accent:#f97316;--sp-accent-fg:#fdba74;--sp-accent-solid:#ea580c}[data-sp-mode=light][data-sp-accent=blue]{--sp-accent:#2563eb;--sp-accent-fg:#1d4ed8;--sp-accent-solid:#2563eb}[data-sp-mode=light][data-sp-accent=violet]{--sp-accent:#7c3aed;--sp-accent-fg:#6d28d9;--sp-accent-solid:#6d28d9}[data-sp-mode=light][data-sp-accent=teal]{--sp-accent:#0d9488;--sp-accent-fg:#0f766e;--sp-accent-solid:#0f766e}[data-sp-mode=light][data-sp-accent=orange]{--sp-accent:#ea580c;--sp-accent-fg:#c2410c;--sp-accent-solid:#c2410c}.sp-scroll{scrollbar-width:thin;scrollbar-color:var(--sp-scrollbar) transparent}.sp-scroll::-webkit-scrollbar{width:8px;height:8px}.sp-scroll::-webkit-scrollbar-thumb{background:var(--sp-scrollbar);border-radius:9999px}.sp-scroll::-webkit-scrollbar-thumb:hover{background:var(--sp-scrollbar-hover)}.sp-scroll::-webkit-scrollbar-track{background:0 0}.sp-drawer-enter-active,.sp-drawer-leave-active{transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s}.sp-drawer-enter-from,.sp-drawer-leave-to{transform:translate(100%)}@keyframes sp-pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}to{transform:scale(1)}}.sp-pop{animation:.3s ease-out sp-pop}@property --tw-translate-x{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-y{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-z{syntax:\"*\";inherits:false;initial-value:0}@property --tw-rotate-x{syntax:\"*\";inherits:false}@property --tw-rotate-y{syntax:\"*\";inherits:false}@property --tw-rotate-z{syntax:\"*\";inherits:false}@property --tw-skew-x{syntax:\"*\";inherits:false}@property --tw-skew-y{syntax:\"*\";inherits:false}@property --tw-space-y-reverse{syntax:\"*\";inherits:false;initial-value:0}@property --tw-border-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-font-weight{syntax:\"*\";inherits:false}@property --tw-tracking{syntax:\"*\";inherits:false}@property --tw-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:\"*\";inherits:false}@property --tw-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:\"*\";inherits:false}@property --tw-inset-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:\"*\";inherits:false}@property --tw-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:\"*\";inherits:false}@property --tw-inset-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:\"*\";inherits:false}@property --tw-ring-offset-width{syntax:\"<length>\";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:\"*\";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-outline-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-blur{syntax:\"*\";inherits:false}@property --tw-brightness{syntax:\"*\";inherits:false}@property --tw-contrast{syntax:\"*\";inherits:false}@property --tw-grayscale{syntax:\"*\";inherits:false}@property --tw-hue-rotate{syntax:\"*\";inherits:false}@property --tw-invert{syntax:\"*\";inherits:false}@property --tw-opacity{syntax:\"*\";inherits:false}@property --tw-saturate{syntax:\"*\";inherits:false}@property --tw-sepia{syntax:\"*\";inherits:false}@property --tw-drop-shadow{syntax:\"*\";inherits:false}@property --tw-drop-shadow-color{syntax:\"*\";inherits:false}@property --tw-drop-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-drop-shadow-size{syntax:\"*\";inherits:false}@property --tw-backdrop-blur{syntax:\"*\";inherits:false}@property --tw-backdrop-brightness{syntax:\"*\";inherits:false}@property --tw-backdrop-contrast{syntax:\"*\";inherits:false}@property --tw-backdrop-grayscale{syntax:\"*\";inherits:false}@property --tw-backdrop-hue-rotate{syntax:\"*\";inherits:false}@property --tw-backdrop-invert{syntax:\"*\";inherits:false}@property --tw-backdrop-opacity{syntax:\"*\";inherits:false}@property --tw-backdrop-saturate{syntax:\"*\";inherits:false}@property --tw-backdrop-sepia{syntax:\"*\";inherits:false}@property --tw-ease{syntax:\"*\";inherits:false}@property --tw-scale-x{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-y{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-z{syntax:\"*\";inherits:false;initial-value:1}";
+	var main_default = "/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */\n@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-rotate-x:initial;--tw-rotate-y:initial;--tw-rotate-z:initial;--tw-skew-x:initial;--tw-skew-y:initial;--tw-space-y-reverse:0;--tw-border-style:solid;--tw-leading:initial;--tw-font-weight:initial;--tw-tracking:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-outline-style:solid;--tw-blur:initial;--tw-brightness:initial;--tw-contrast:initial;--tw-grayscale:initial;--tw-hue-rotate:initial;--tw-invert:initial;--tw-opacity:initial;--tw-saturate:initial;--tw-sepia:initial;--tw-drop-shadow:initial;--tw-drop-shadow-color:initial;--tw-drop-shadow-alpha:100%;--tw-drop-shadow-size:initial;--tw-backdrop-blur:initial;--tw-backdrop-brightness:initial;--tw-backdrop-contrast:initial;--tw-backdrop-grayscale:initial;--tw-backdrop-hue-rotate:initial;--tw-backdrop-invert:initial;--tw-backdrop-opacity:initial;--tw-backdrop-saturate:initial;--tw-backdrop-sepia:initial;--tw-ease:initial;--tw-scale-x:1;--tw-scale-y:1;--tw-scale-z:1}}}@layer theme{:root,:host{--font-sans:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";--font-mono:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace;--color-orange-400:oklch(75% .183 55.934);--color-orange-500:oklch(70.5% .213 47.604);--color-amber-200:oklch(92.4% .12 95.746);--color-amber-300:oklch(87.9% .169 91.605);--color-amber-400:oklch(82.8% .189 84.429);--color-amber-500:oklch(76.9% .188 70.08);--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-400:oklch(76.5% .177 163.223);--color-emerald-500:oklch(69.6% .17 162.48);--color-sky-300:oklch(82.8% .111 230.318);--color-sky-400:oklch(74.6% .16 232.661);--color-sky-500:oklch(68.5% .169 237.323);--color-sky-600:oklch(58.8% .158 241.966);--color-blue-300:oklch(80.9% .105 251.813);--color-blue-400:oklch(70.7% .165 254.624);--color-blue-500:oklch(62.3% .214 259.815);--color-violet-400:oklch(70.2% .183 293.541);--color-violet-500:oklch(60.6% .25 292.717);--color-rose-400:oklch(71.2% .194 13.428);--color-rose-500:oklch(64.5% .246 16.439);--color-zinc-100:oklch(96.7% .001 286.375);--color-zinc-200:oklch(92% .004 286.32);--color-zinc-300:oklch(87.1% .006 286.286);--color-zinc-400:oklch(70.5% .015 286.067);--color-zinc-500:oklch(55.2% .016 285.938);--color-zinc-600:oklch(44.2% .017 285.786);--color-zinc-700:oklch(37% .013 285.805);--color-zinc-800:oklch(27.4% .006 286.033);--color-zinc-900:oklch(21% .006 285.885);--color-zinc-950:oklch(14.1% .005 285.823);--color-black:#000;--color-white:#fff;--spacing:.25rem;--container-md:28rem;--container-3xl:48rem;--text-xs:.75rem;--text-xs--line-height:calc(1 / .75);--text-sm:.875rem;--text-sm--line-height:calc(1.25 / .875);--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--tracking-wider:.05em;--radius-md:.375rem;--radius-lg:.5rem;--radius-xl:.75rem;--ease-out:cubic-bezier(0, 0, .2, 1);--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1);--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono);--color-sp-bg:var(--sp-bg);--color-sp-elev:var(--sp-elev);--color-sp-input:var(--sp-input);--color-sp-active:var(--sp-active);--color-sp-hover:var(--sp-hover);--color-sp-border:var(--sp-border);--color-sp-line:var(--sp-line);--color-sp-inset:var(--sp-inset);--color-sp-mask:var(--sp-mask);--color-sp-fg:var(--sp-fg);--color-sp-body:var(--sp-body);--color-sp-muted:var(--sp-muted);--color-sp-faint:var(--sp-faint);--color-sp-ghost:var(--sp-ghost);--color-sp-accent:var(--sp-accent);--color-sp-accent-fg:var(--sp-accent-fg);--color-sp-accent-solid:var(--sp-accent-solid);--color-sp-on-accent:var(--sp-on-accent);--color-sp-ok:var(--sp-ok);--color-sp-info:var(--sp-info);--color-sp-warn:var(--sp-warn);--color-sp-err:var(--sp-err);--color-sp-bool:var(--sp-bool)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}}@layer components;@layer utilities{.pointer-events-none{pointer-events:none}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.static{position:static}.inset-0{inset:0}.inset-y-0{inset-block:0}.top-0{top:0}.top-6{top:calc(var(--spacing) * 6)}.top-full{top:100%}.right-0{right:0}.right-5{right:calc(var(--spacing) * 5)}.bottom-5{bottom:calc(var(--spacing) * 5)}.bottom-8{bottom:calc(var(--spacing) * 8)}.left-0{left:0}.left-1{left:var(--spacing)}.left-1\\/2{left:50%}.z-10{z-index:10}.z-20{z-index:20}.z-\\[2147483647\\]{z-index:2147483647}.container{width:100%}@media (width>=40rem){.container{max-width:40rem}}@media (width>=48rem){.container{max-width:48rem}}@media (width>=64rem){.container{max-width:64rem}}@media (width>=80rem){.container{max-width:80rem}}@media (width>=96rem){.container{max-width:96rem}}.mx-auto{margin-inline:auto}.my-0{margin-block:0}.my-0\\.5{margin-block:calc(var(--spacing) * .5)}.mt-0{margin-top:0}.mt-0\\.5{margin-top:calc(var(--spacing) * .5)}.mt-1{margin-top:var(--spacing)}.mt-1\\.5{margin-top:calc(var(--spacing) * 1.5)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-2\\.5{margin-top:calc(var(--spacing) * 2.5)}.mt-3{margin-top:calc(var(--spacing) * 3)}.mb-1{margin-bottom:var(--spacing)}.mb-1\\.5{margin-bottom:calc(var(--spacing) * 1.5)}.mb-3{margin-bottom:calc(var(--spacing) * 3)}.ml-1{margin-left:var(--spacing)}.ml-2{margin-left:calc(var(--spacing) * 2)}.ml-3{margin-left:calc(var(--spacing) * 3)}.ml-4{margin-left:calc(var(--spacing) * 4)}.ml-auto{margin-left:auto}.block{display:block}.flex{display:flex}.grid{display:grid}.table{display:table}.h-1{height:var(--spacing)}.h-1\\.5{height:calc(var(--spacing) * 1.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-5{height:calc(var(--spacing) * 5)}.h-7{height:calc(var(--spacing) * 7)}.h-8{height:calc(var(--spacing) * 8)}.h-10{height:calc(var(--spacing) * 10)}.h-12{height:calc(var(--spacing) * 12)}.h-48{height:calc(var(--spacing) * 48)}.h-\\[18px\\]{height:18px}.h-full{height:100%}.max-h-48{max-height:calc(var(--spacing) * 48)}.max-h-72{max-height:calc(var(--spacing) * 72)}.max-h-\\[80vh\\]{max-height:80vh}.min-h-0{min-height:0}.w-0{width:0}.w-1{width:var(--spacing)}.w-1\\.5{width:calc(var(--spacing) * 1.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-5{width:calc(var(--spacing) * 5)}.w-7{width:calc(var(--spacing) * 7)}.w-8{width:calc(var(--spacing) * 8)}.w-10{width:calc(var(--spacing) * 10)}.w-44{width:calc(var(--spacing) * 44)}.w-48{width:calc(var(--spacing) * 48)}.w-\\[5\\.5rem\\]{width:5.5rem}.w-\\[7ch\\]{width:7ch}.w-\\[18px\\]{width:18px}.w-\\[320px\\]{width:320px}.w-\\[840px\\]{width:840px}.w-full{width:100%}.w-max{width:max-content}.max-w-3xl{max-width:var(--container-3xl)}.max-w-40{max-width:calc(var(--spacing) * 40)}.max-w-\\[40\\%\\]{max-width:40%}.max-w-\\[96vw\\]{max-width:96vw}.max-w-md{max-width:var(--container-md)}.min-w-0{min-width:0}.min-w-5{min-width:calc(var(--spacing) * 5)}.flex-1{flex:1}.shrink-0{flex-shrink:0}.-translate-x-1{--tw-translate-x:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-x-1\\/2{--tw-translate-x:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1{--tw-translate-y:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1\\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.rotate-90{rotate:90deg}.transform{transform:var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )}.cursor-grab{cursor:grab}.cursor-grabbing{cursor:grabbing}.cursor-pointer{cursor:pointer}.touch-none{touch-action:none}.resize{resize:both}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.flex-col{flex-direction:column}.items-baseline{align-items:baseline}.items-center{align-items:center}.items-start{align-items:flex-start}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.gap-0{gap:0}.gap-0\\.5{gap:calc(var(--spacing) * .5)}.gap-1{gap:var(--spacing)}.gap-1\\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-3{gap:calc(var(--spacing) * 3)}:where(.space-y-1>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(var(--spacing) * var(--tw-space-y-reverse));margin-block-end:calc(var(--spacing) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-1\\.5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 1.5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-4>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)))}.truncate{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.rounded{border-radius:.25rem}.rounded-\\[2px\\]{border-radius:2px}.rounded-full{border-radius:2147483647px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-md{border-radius:var(--radius-md)}.rounded-xl{border-radius:var(--radius-xl)}.border{border-style:var(--tw-border-style);border-width:1px}.border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-l{border-left-style:var(--tw-border-style);border-left-width:1px}.border-l-2{border-left-style:var(--tw-border-style);border-left-width:2px}.border-amber-500{border-color:var(--color-amber-500)}.border-blue-500{border-color:var(--color-blue-500)}.border-sp-accent{border-color:var(--sp-accent)}.border-sp-border{border-color:var(--sp-border)}.border-sp-line{border-color:var(--sp-line)}.border-sp-warn,.border-sp-warn\\/20{border-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.border-sp-warn\\/20{border-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.border-transparent{border-color:#0000}.border-white{border-color:var(--color-white)}.bg-amber-400{background-color:var(--color-amber-400)}.bg-amber-500{background-color:var(--color-amber-500)}.bg-black{background-color:var(--color-black)}.bg-blue-500{background-color:var(--color-blue-500)}.bg-emerald-400{background-color:var(--color-emerald-400)}.bg-emerald-500{background-color:var(--color-emerald-500)}.bg-orange-500{background-color:var(--color-orange-500)}.bg-rose-500{background-color:var(--color-rose-500)}.bg-sky-500{background-color:var(--color-sky-500)}.bg-sky-600{background-color:var(--color-sky-600)}.bg-sp-accent{background-color:var(--sp-accent)}.bg-sp-accent-solid{background-color:var(--sp-accent-solid)}.bg-sp-accent\\/10{background-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.bg-sp-accent\\/10{background-color:color-mix(in oklab, var(--sp-accent) 10%, transparent)}}.bg-sp-accent\\/15{background-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.bg-sp-accent\\/15{background-color:color-mix(in oklab, var(--sp-accent) 15%, transparent)}}.bg-sp-accent\\/20{background-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.bg-sp-accent\\/20{background-color:color-mix(in oklab, var(--sp-accent) 20%, transparent)}}.bg-sp-active,.bg-sp-active\\/60{background-color:var(--sp-active)}@supports (color:color-mix(in lab, red, red)){.bg-sp-active\\/60{background-color:color-mix(in oklab, var(--sp-active) 60%, transparent)}}.bg-sp-bg,.bg-sp-bg\\/90{background-color:var(--sp-bg)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bg\\/90{background-color:color-mix(in oklab, var(--sp-bg) 90%, transparent)}}.bg-sp-bool,.bg-sp-bool\\/15{background-color:var(--sp-bool)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bool\\/15{background-color:color-mix(in oklab, var(--sp-bool) 15%, transparent)}}.bg-sp-elev,.bg-sp-elev\\/60{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.bg-sp-elev\\/60{background-color:color-mix(in oklab, var(--sp-elev) 60%, transparent)}}.bg-sp-err,.bg-sp-err\\/15{background-color:var(--sp-err)}@supports (color:color-mix(in lab, red, red)){.bg-sp-err\\/15{background-color:color-mix(in oklab, var(--sp-err) 15%, transparent)}}.bg-sp-faint{background-color:var(--sp-faint)}.bg-sp-ghost,.bg-sp-ghost\\/15{background-color:var(--sp-ghost)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ghost\\/15{background-color:color-mix(in oklab, var(--sp-ghost) 15%, transparent)}}.bg-sp-hover{background-color:var(--sp-hover)}.bg-sp-info,.bg-sp-info\\/10{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/10{background-color:color-mix(in oklab, var(--sp-info) 10%, transparent)}}.bg-sp-info\\/15{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/15{background-color:color-mix(in oklab, var(--sp-info) 15%, transparent)}}.bg-sp-input,.bg-sp-input\\/60{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/60{background-color:color-mix(in oklab, var(--sp-input) 60%, transparent)}}.bg-sp-input\\/80{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/80{background-color:color-mix(in oklab, var(--sp-input) 80%, transparent)}}.bg-sp-inset{background-color:var(--sp-inset)}.bg-sp-mask{background-color:var(--sp-mask)}.bg-sp-ok,.bg-sp-ok\\/15{background-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ok\\/15{background-color:color-mix(in oklab, var(--sp-ok) 15%, transparent)}}.bg-sp-warn,.bg-sp-warn\\/10{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/10{background-color:color-mix(in oklab, var(--sp-warn) 10%, transparent)}}.bg-sp-warn\\/15{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/15{background-color:color-mix(in oklab, var(--sp-warn) 15%, transparent)}}.bg-sp-warn\\/20{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/20{background-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.bg-sp-warn\\/35{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/35{background-color:color-mix(in oklab, var(--sp-warn) 35%, transparent)}}.bg-transparent{background-color:#0000}.bg-violet-500{background-color:var(--color-violet-500)}.bg-zinc-500{background-color:var(--color-zinc-500)}.bg-zinc-600{background-color:var(--color-zinc-600)}.bg-zinc-800{background-color:var(--color-zinc-800)}.bg-zinc-900{background-color:var(--color-zinc-900)}.bg-zinc-950{background-color:var(--color-zinc-950)}.p-0{padding:0}.p-0\\.5{padding:calc(var(--spacing) * .5)}.p-2{padding:calc(var(--spacing) * 2)}.p-3{padding:calc(var(--spacing) * 3)}.p-4{padding:calc(var(--spacing) * 4)}.p-8{padding:calc(var(--spacing) * 8)}.px-1{padding-inline:var(--spacing)}.px-1\\.5{padding-inline:calc(var(--spacing) * 1.5)}.px-2{padding-inline:calc(var(--spacing) * 2)}.px-2\\.5{padding-inline:calc(var(--spacing) * 2.5)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-4{padding-inline:calc(var(--spacing) * 4)}.px-6{padding-inline:calc(var(--spacing) * 6)}.py-0{padding-block:0}.py-0\\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-1\\.5{padding-block:calc(var(--spacing) * 1.5)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-2\\.5{padding-block:calc(var(--spacing) * 2.5)}.py-8{padding-block:calc(var(--spacing) * 8)}.pr-2{padding-right:calc(var(--spacing) * 2)}.pr-3{padding-right:calc(var(--spacing) * 3)}.pr-4{padding-right:calc(var(--spacing) * 4)}.pb-0{padding-bottom:0}.pb-0\\.5{padding-bottom:calc(var(--spacing) * .5)}.pl-2{padding-left:calc(var(--spacing) * 2)}.pl-2\\.5{padding-left:calc(var(--spacing) * 2.5)}.pl-3{padding-left:calc(var(--spacing) * 3)}.pl-4{padding-left:calc(var(--spacing) * 4)}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:var(--font-mono)}.font-sans{font-family:var(--font-sans)}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.text-\\[10px\\]{font-size:10px}.text-\\[11px\\]{font-size:11px}.leading-4{--tw-leading:calc(var(--spacing) * 4);line-height:calc(var(--spacing) * 4)}.font-bold{--tw-font-weight:var(--font-weight-bold);font-weight:var(--font-weight-bold)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-normal{--tw-font-weight:var(--font-weight-normal);font-weight:var(--font-weight-normal)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.tracking-wider{--tw-tracking:var(--tracking-wider);letter-spacing:var(--tracking-wider)}.break-all{word-break:break-all}.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-amber-300{color:var(--color-amber-300)}.text-amber-400{color:var(--color-amber-400)}.text-blue-300{color:var(--color-blue-300)}.text-blue-400{color:var(--color-blue-400)}.text-emerald-300{color:var(--color-emerald-300)}.text-emerald-400{color:var(--color-emerald-400)}.text-orange-400{color:var(--color-orange-400)}.text-rose-400{color:var(--color-rose-400)}.text-sky-300{color:var(--color-sky-300)}.text-sky-400{color:var(--color-sky-400)}.text-sp-accent-fg{color:var(--sp-accent-fg)}.text-sp-body{color:var(--sp-body)}.text-sp-bool{color:var(--sp-bool)}.text-sp-err{color:var(--sp-err)}.text-sp-faint{color:var(--sp-faint)}.text-sp-fg{color:var(--sp-fg)}.text-sp-ghost{color:var(--sp-ghost)}.text-sp-info{color:var(--sp-info)}.text-sp-muted{color:var(--sp-muted)}.text-sp-ok{color:var(--sp-ok)}.text-sp-on-accent{color:var(--sp-on-accent)}.text-sp-warn,.text-sp-warn\\/80{color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.text-sp-warn\\/80{color:color-mix(in oklab, var(--sp-warn) 80%, transparent)}}.text-violet-400{color:var(--color-violet-400)}.text-white{color:var(--color-white)}.text-zinc-100{color:var(--color-zinc-100)}.text-zinc-200{color:var(--color-zinc-200)}.text-zinc-300{color:var(--color-zinc-300)}.text-zinc-400{color:var(--color-zinc-400)}.text-zinc-500{color:var(--color-zinc-500)}.text-zinc-600{color:var(--color-zinc-600)}.text-zinc-700{color:var(--color-zinc-700)}.text-zinc-800{color:var(--color-zinc-800)}.capitalize{text-transform:capitalize}.uppercase{text-transform:uppercase}.underline{text-decoration-line:underline}.opacity-0{opacity:0}.opacity-70{opacity:.7}.shadow{--tw-shadow:0 1px 3px 0 var(--tw-shadow-color,#0000001a), 0 1px 2px -1px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px var(--tw-shadow-color,#00000040);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px var(--tw-shadow-color,#0000001a), 0 4px 6px -4px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-2{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-black{--tw-shadow-color:#000}@supports (color:color-mix(in lab, red, red)){.shadow-black{--tw-shadow-color:color-mix(in oklab, var(--color-black) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/40{--tw-shadow-color:#0006}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/40{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 40%, transparent) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/60{--tw-shadow-color:#0009}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/60{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 60%, transparent) var(--tw-shadow-alpha), transparent)}}.ring-amber-500{--tw-ring-color:var(--color-amber-500)}.ring-blue-500{--tw-ring-color:var(--color-blue-500)}.ring-emerald-500{--tw-ring-color:var(--color-emerald-500)}.ring-sky-500{--tw-ring-color:var(--color-sky-500)}.ring-sp-accent,.ring-sp-accent\\/60{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/60{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.ring-sp-border{--tw-ring-color:var(--sp-border)}.ring-sp-fg{--tw-ring-color:var(--sp-fg)}.ring-sp-info,.ring-sp-info\\/30{--tw-ring-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.ring-sp-info\\/30{--tw-ring-color:color-mix(in oklab, var(--sp-info) 30%, transparent)}}.ring-sp-ok,.ring-sp-ok\\/40{--tw-ring-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.ring-sp-ok\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-ok) 40%, transparent)}}.ring-sp-warn,.ring-sp-warn\\/40{--tw-ring-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.ring-sp-warn\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-warn) 40%, transparent)}}.ring-transparent{--tw-ring-color:transparent}.ring-white{--tw-ring-color:var(--color-white)}.ring-offset-2{--tw-ring-offset-width:2px;--tw-ring-offset-shadow:var(--tw-ring-inset, ) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color)}.ring-offset-sp-elev{--tw-ring-offset-color:var(--sp-elev)}.outline{outline-style:var(--tw-outline-style);outline-width:1px}.filter{filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, )}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-all{transition-property:all;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-transform{transition-property:transform,translate,scale,rotate;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-none{transition-property:none}.ease-out{--tw-ease:var(--ease-out);transition-timing-function:var(--ease-out)}.outline-none{--tw-outline-style:none;outline-style:none}.select-none{-webkit-user-select:none;user-select:none}.placeholder\\:text-sp-faint::placeholder{color:var(--sp-faint)}.last\\:border-b-0:last-child{border-bottom-style:var(--tw-border-style);border-bottom-width:0}.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}@media (hover:hover){.hover\\:scale-105:hover{--tw-scale-x:105%;--tw-scale-y:105%;--tw-scale-z:105%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:scale-110:hover{--tw-scale-x:110%;--tw-scale-y:110%;--tw-scale-z:110%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:bg-sp-elev\\/90:hover{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.hover\\:bg-sp-elev\\/90:hover{background-color:color-mix(in oklab, var(--sp-elev) 90%, transparent)}}.hover\\:bg-sp-hover:hover{background-color:var(--sp-hover)}.hover\\:text-sp-accent-fg:hover{color:var(--sp-accent-fg)}.hover\\:text-sp-fg:hover{color:var(--sp-fg)}.hover\\:underline:hover{text-decoration-line:underline}.hover\\:opacity-90:hover{opacity:.9}}.focus\\:ring-1:focus{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.active\\:scale-95:active{--tw-scale-x:95%;--tw-scale-y:95%;--tw-scale-z:95%;scale:var(--tw-scale-x) var(--tw-scale-y)}@media (hover:hover){.enabled\\:hover\\:bg-sp-hover:enabled:hover{background-color:var(--sp-hover)}.enabled\\:hover\\:text-sp-fg:enabled:hover{color:var(--sp-fg)}}.disabled\\:cursor-not-allowed:disabled{cursor:not-allowed}.disabled\\:opacity-30:disabled{opacity:.3}.disabled\\:opacity-40:disabled{opacity:.4}@media (hover:hover){.disabled\\:hover\\:bg-transparent:disabled:hover{background-color:#0000}}}:host{--sp-bg:#09090b;--sp-elev:#18181b;--sp-input:#27272a;--sp-active:#52525b;--sp-hover:#ffffff0d;--sp-border:#ffffff1a;--sp-line:#ffffff0d;--sp-inset:#0000004d;--sp-mask:#000000b3;--sp-fg:#e4e4e7;--sp-body:#d4d4d8;--sp-muted:#a1a1aa;--sp-faint:#71717a;--sp-ghost:#52525b;--sp-scrollbar:#3f3f46;--sp-scrollbar-hover:#52525b;--sp-ok:#34d399;--sp-info:#7dd3fc;--sp-warn:#fbbf24;--sp-err:#fb7185;--sp-bool:#c084fc;--sp-on-accent:#fff;--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--tw-border-style:solid}.sp-root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}[data-sp-mode=light]{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light;--sp-bg:#fff;--sp-elev:#f4f4f5;--sp-input:#e4e4e7;--sp-active:#d4d4d8;--sp-hover:#0000000d;--sp-border:#0000001a;--sp-line:#0000000f;--sp-inset:#0000000d;--sp-mask:#00000073;--sp-fg:#18181b;--sp-body:#3f3f46;--sp-muted:#52525b;--sp-faint:#71717a;--sp-ghost:#a1a1aa;--sp-scrollbar:#c4c4c8;--sp-scrollbar-hover:#a1a1aa;--sp-ok:#059669;--sp-info:#0369a1;--sp-warn:#b45309;--sp-err:#e11d48;--sp-bool:#7e22ce}[data-sp-accent=blue]{--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb}[data-sp-accent=violet]{--sp-accent:#8b5cf6;--sp-accent-fg:#c4b5fd;--sp-accent-solid:#7c3aed}[data-sp-accent=teal]{--sp-accent:#14b8a6;--sp-accent-fg:#5eead4;--sp-accent-solid:#0d9488}[data-sp-accent=orange]{--sp-accent:#f97316;--sp-accent-fg:#fdba74;--sp-accent-solid:#ea580c}[data-sp-mode=light][data-sp-accent=blue]{--sp-accent:#2563eb;--sp-accent-fg:#1d4ed8;--sp-accent-solid:#2563eb}[data-sp-mode=light][data-sp-accent=violet]{--sp-accent:#7c3aed;--sp-accent-fg:#6d28d9;--sp-accent-solid:#6d28d9}[data-sp-mode=light][data-sp-accent=teal]{--sp-accent:#0d9488;--sp-accent-fg:#0f766e;--sp-accent-solid:#0f766e}[data-sp-mode=light][data-sp-accent=orange]{--sp-accent:#ea580c;--sp-accent-fg:#c2410c;--sp-accent-solid:#c2410c}.sp-scroll{scrollbar-width:thin;scrollbar-color:var(--sp-scrollbar) transparent}.sp-scroll::-webkit-scrollbar{width:8px;height:8px}.sp-scroll::-webkit-scrollbar-thumb{background:var(--sp-scrollbar);border-radius:9999px}.sp-scroll::-webkit-scrollbar-thumb:hover{background:var(--sp-scrollbar-hover)}.sp-scroll::-webkit-scrollbar-track{background:0 0}.sp-drawer-enter-active,.sp-drawer-leave-active{transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s}.sp-drawer-enter-from,.sp-drawer-leave-to{transform:translate(100%)}@keyframes sp-pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}to{transform:scale(1)}}.sp-pop{animation:.3s ease-out sp-pop}@property --tw-translate-x{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-y{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-z{syntax:\"*\";inherits:false;initial-value:0}@property --tw-rotate-x{syntax:\"*\";inherits:false}@property --tw-rotate-y{syntax:\"*\";inherits:false}@property --tw-rotate-z{syntax:\"*\";inherits:false}@property --tw-skew-x{syntax:\"*\";inherits:false}@property --tw-skew-y{syntax:\"*\";inherits:false}@property --tw-space-y-reverse{syntax:\"*\";inherits:false;initial-value:0}@property --tw-border-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-leading{syntax:\"*\";inherits:false}@property --tw-font-weight{syntax:\"*\";inherits:false}@property --tw-tracking{syntax:\"*\";inherits:false}@property --tw-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:\"*\";inherits:false}@property --tw-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:\"*\";inherits:false}@property --tw-inset-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:\"*\";inherits:false}@property --tw-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:\"*\";inherits:false}@property --tw-inset-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:\"*\";inherits:false}@property --tw-ring-offset-width{syntax:\"<length>\";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:\"*\";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-outline-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-blur{syntax:\"*\";inherits:false}@property --tw-brightness{syntax:\"*\";inherits:false}@property --tw-contrast{syntax:\"*\";inherits:false}@property --tw-grayscale{syntax:\"*\";inherits:false}@property --tw-hue-rotate{syntax:\"*\";inherits:false}@property --tw-invert{syntax:\"*\";inherits:false}@property --tw-opacity{syntax:\"*\";inherits:false}@property --tw-saturate{syntax:\"*\";inherits:false}@property --tw-sepia{syntax:\"*\";inherits:false}@property --tw-drop-shadow{syntax:\"*\";inherits:false}@property --tw-drop-shadow-color{syntax:\"*\";inherits:false}@property --tw-drop-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-drop-shadow-size{syntax:\"*\";inherits:false}@property --tw-backdrop-blur{syntax:\"*\";inherits:false}@property --tw-backdrop-brightness{syntax:\"*\";inherits:false}@property --tw-backdrop-contrast{syntax:\"*\";inherits:false}@property --tw-backdrop-grayscale{syntax:\"*\";inherits:false}@property --tw-backdrop-hue-rotate{syntax:\"*\";inherits:false}@property --tw-backdrop-invert{syntax:\"*\";inherits:false}@property --tw-backdrop-opacity{syntax:\"*\";inherits:false}@property --tw-backdrop-saturate{syntax:\"*\";inherits:false}@property --tw-backdrop-sepia{syntax:\"*\";inherits:false}@property --tw-ease{syntax:\"*\";inherits:false}@property --tw-scale-x{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-y{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-z{syntax:\"*\";inherits:false;initial-value:1}";
 	var popout = reactive({ open: false });
 	var WINDOW_NAME = "sniffer-panel-popout";
 	var WINDOW_FEATURES = "popup,width=960,height=720";
