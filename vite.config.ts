@@ -37,10 +37,11 @@ export default defineConfig({
         version: pkg.version,
         author: 'sniffer-panel',
         // 描述即搜索结果摘要(脚本猫/GreasyFork 均按此字段索引)。
-        // 脚本猫标题区把 description 当纯文本一段渲染,不保留换行、不解析 Markdown,
-        // 所以这里只写一句话 + 补齐协议关键词(fetch / XHR / SSE / DevTools),功能清单放到 userscript-description.md 的「功能」一节
+        // 脚本猫标题区把 description 当纯文本一段渲染,不保留换行、不解析 Markdown(emoji 是普通字符,可以正常显示),
+        // 所以用「emoji 图标 + 短语 ｜ 分隔」的形式分块;差异化卖点(大 JSON 搜索)放最前面。
+        // 功能清单完整版在 userscript-description.md 的「功能特性」一节
         description:
-          '网页右下角一键打开的迷你 Network 面板,不用开 DevTools:全量捕获 fetch / XHR 请求(SSE 流式接口也能看),JSON 树逐层展开、双击复制,一键复制 / 下载 / 导出 JSON,纯本地运行不上传。任意网站装上即用。',
+          '🔎 大 JSON 也能秒搜:30MB+ 响应体 Ctrl+F 直接搜,支持正则 / 仅键 / 仅值,结果带 JSONPath 逐个跳转 ｜ 🌳 JSON 树逐层展开、双击复制 ｜ 🔍 fetch / XHR / SSE 全量捕获 ｜ 📦 一键导出 JSON ｜ 🛡️ 纯本地不上传 ｜ ⚡ 右下角一键打开,不用开 DevTools,任意网站装上即用。',
         // 脚本图标:内联仓库内的 LOGO(public/logo/favicon-64.png,由 scripts/make-logo-assets.py 从 logo-master.png 缩放生成)
         icon: iconDataUrl,
         match: '*://*/*',
@@ -49,7 +50,7 @@ export default defineConfig({
         // 不在 iframe 中运行,避免每个 iframe 重复 hook / 挂载面板 / 写 IndexedDB
         noframes: true,
         // 分类标签(脚本猫等脚本市场/管理器按此分类检索,会以 hashtag 形式展示),每个数组项输出一行 // @tag
-        tag: ['网络抓包', '抓包工具', '网络请求', '接口调试', 'JSON查看', '开发者工具', 'fetch', 'XHR'],
+        tag: ['网络抓包', '抓包工具', '网络请求', '接口调试', 'JSON查看', 'JSON搜索', '开发者工具', 'fetch', 'XHR'],
         license: 'MIT',
         // 仓库信息:面板"支持/主页"入口 + 脚本管理器自动更新地址(指向 GitHub Raw 的构建产物)
         homepageURL: 'https://github.com/zengCodes/sniffer-panel',
