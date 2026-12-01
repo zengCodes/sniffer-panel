@@ -30,15 +30,17 @@ export default defineConfig({
       entry: 'src/main.ts',
       userscript: {
         // 标题即搜索入口:参考脚本猫高曝光脚本的"品牌词｜功能词(技术词)"结构,
-        // 覆盖用户最常搜的词——抓包 / 网络请求 / JSON / fetch / XHR / SSE
-        name: '⚡接口抓包面板｜网络请求监控·JSON查看器（fetch/XHR/SSE）',
+        // 覆盖用户最常搜的词——抓包 / 网络请求 / JSON。
+        // 不要再往标题里堆协议名:脚本猫标题区宽度有限,过会长折成两行;fetch / XHR / SSE 放在描述与 tag 里同样可被索引
+        name: '⚡接口抓包面板｜网络请求监控·JSON查看器',
         namespace: 'sniffer-panel',
         version: pkg.version,
         author: 'sniffer-panel',
-        // 描述即搜索结果摘要:关键词前置 + 【emoji】功能分块(脚本猫/GreasyFork 均按此字段索引),
-        // 与 userscript-description.md 的导语保持一致
+        // 描述即搜索结果摘要(脚本猫/GreasyFork 均按此字段索引)。
+        // 脚本猫标题区把 description 当纯文本一段渲染,不保留换行、不解析 Markdown,
+        // 所以这里只写一句话 + 补齐协议关键词(fetch / XHR / SSE / DevTools),功能清单放到 userscript-description.md 的「功能」一节
         description:
-          '网页抓包｜网络请求监控｜接口调试【⚡常驻面板】任意网页右下角一键打开,不用开 DevTools;【🔎全量捕获】自动记录页面所有 fetch / XHR 请求:请求头、参数、响应体,SSE 流式接口也能看;【🌳JSON 树】逐层展开、双击复制,几 MB 大响应也不卡;【📦一键导出】复制 / 下载 / 导出 JSON;【🔒纯本地】数据不上传,敏感头自动打码。适用于任意网站,装上即用。',
+          '网页右下角一键打开的迷你 Network 面板,不用开 DevTools:全量捕获 fetch / XHR 请求(SSE 流式接口也能看),JSON 树逐层展开、双击复制,一键复制 / 下载 / 导出 JSON,纯本地运行不上传。任意网站装上即用。',
         // 脚本图标:内联仓库内的 LOGO(public/logo/favicon-64.png,由 scripts/make-logo-assets.py 从 logo-master.png 缩放生成)
         icon: iconDataUrl,
         match: '*://*/*',
