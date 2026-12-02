@@ -244,7 +244,7 @@ function downloadRecord(): void {
           v-for="t in TABS"
           :key="t"
           class="rounded px-2.5 py-1 text-xs whitespace-nowrap transition-colors"
-          :class="tab === t ? 'bg-sp-active/60 text-sp-fg' : 'text-sp-muted hover:text-sp-fg'"
+          :class="tab === t ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted hover:text-sp-fg'"
           @click="tab = t"
         >
           {{ t === 'JSON' ? 'JSON 树' : t }}
@@ -280,7 +280,7 @@ function downloadRecord(): void {
           v-if="tab !== 'Headers'"
           :title="!fullBody ? '响应体为空,无可搜索内容' : search.s.open ? '关闭搜索(Esc)' : '搜索响应体(Ctrl+F)'"
           class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-          :class="search.s.open ? 'bg-sp-active/60 text-sp-fg' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
+          :class="search.s.open ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
           :disabled="!fullBody"
           @click="search.s.open ? search.close() : search.open()"
         >

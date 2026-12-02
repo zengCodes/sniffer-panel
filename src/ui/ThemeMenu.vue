@@ -60,7 +60,7 @@ function pickMode(m: (typeof THEME_MODES)[number]): void {
             v-for="m in THEME_MODES"
             :key="m"
             class="flex cursor-pointer flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[10px] transition-colors"
-            :class="settings.mode === m ? 'bg-sp-active text-sp-fg' : 'text-sp-muted hover:bg-sp-hover hover:text-sp-fg'"
+            :class="settings.mode === m ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted hover:bg-sp-hover hover:text-sp-fg'"
             @click="pickMode(m)"
           >
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

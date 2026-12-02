@@ -15,7 +15,7 @@ defineProps<{ records: CapturedRecord[]; total?: number }>();
         class="cursor-pointer border-l-2 px-3 py-2 transition-colors"
         :class="
           r.id === store.selectedId
-            ? 'border-sp-accent bg-sp-accent/10'
+            ? 'border-sp-accent bg-sp-accent-soft'
             : 'border-transparent hover:bg-sp-hover'
         "
         @click="selectRecord(r.id)"

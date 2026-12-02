@@ -18,7 +18,7 @@ const emit = defineEmits<{ run: []; next: []; prev: []; close: [] }>();
 
 const input = ref<HTMLInputElement | null>(null);
 
-const ON = 'bg-sp-accent/20 text-sp-accent-fg';
+const ON = 'bg-sp-accent-soft text-sp-accent-fg';
 const OFF = 'text-sp-muted hover:bg-sp-hover hover:text-sp-fg';
 const TOGGLE =
   'h-7 rounded-md px-1.5 font-mono text-[11px] whitespace-nowrap transition-colors select-none';
@@ -65,8 +65,9 @@ const counter = computed(() => {
       ref="input"
       v-model="s.query"
       spellcheck="false"
-      placeholder="搜索响应体,Ctrl+F 唤起,Enter 下一个"
-      class="h-7 min-w-0 flex-1 rounded-md bg-sp-input px-2 font-mono text-xs text-sp-fg outline-none ring-sp-border placeholder:text-sp-faint focus:ring-1"
+      placeholder="搜索响应体"
+      title="搜索响应体(Ctrl+F 唤起,Enter 下一个)"
+      class="h-7 min-w-16 flex-1 truncate rounded-md bg-sp-input px-2 font-mono text-xs text-sp-fg outline-none ring-sp-border placeholder:text-sp-faint focus:ring-1"
       @keydown="onKey"
     />
     <button :class="[TOGGLE, s.ignoreCase ? ON : OFF]" title="区分大小写" @click="s.ignoreCase = !s.ignoreCase">Aa</button>

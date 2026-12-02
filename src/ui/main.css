@@ -29,6 +29,8 @@
   --color-sp-accent: var(--sp-accent);
   --color-sp-accent-fg: var(--sp-accent-fg);
   --color-sp-accent-solid: var(--sp-accent-solid);
+  /* 选中行 / 激活项底色:深色需要更高不透明度才看得出,浅色反过来要压淡 */
+  --color-sp-accent-soft: var(--sp-accent-soft);
   --color-sp-on-accent: var(--sp-on-accent);
   /* 语义色:状态码 / 方法 / 语法高亮,固定不随强调色变 */
   --color-sp-ok: var(--sp-ok);
@@ -70,6 +72,7 @@
   --sp-accent: #3b82f6;
   --sp-accent-fg: #93c5fd;
   --sp-accent-solid: #2563eb;
+  --sp-accent-soft: rgb(59 130 246 / 0.30);
   /*
    * Tailwind 4 的边框类写成 `border-left-style: var(--tw-border-style)`,默认值靠 @property 注册提供;
    * 而 @property 在 Shadow DOM 内不生效,变量缺失会让边框样式回退为 none(宽度算成 0),
@@ -107,6 +110,8 @@
   --sp-warn: #b45309;
   --sp-err: #e11d48;
   --sp-bool: #7e22ce;
+  /* 浅色下强调色底本身更深,12% 足够辨认且不糊住文字 */
+  --sp-accent-soft: rgb(37 99 235 / 0.12);
 }
 
 /* ---------- 强调色:四个预设,深色取亮阶、浅色取暗阶 ---------- */
@@ -114,42 +119,50 @@
   --sp-accent: #3b82f6;
   --sp-accent-fg: #93c5fd;
   --sp-accent-solid: #2563eb;
+  --sp-accent-soft: rgb(59 130 246 / 0.30);
 }
 [data-sp-accent="violet"] {
   --sp-accent: #8b5cf6;
   --sp-accent-fg: #c4b5fd;
   --sp-accent-solid: #7c3aed;
+  --sp-accent-soft: rgb(139 92 246 / 0.32);
 }
 [data-sp-accent="teal"] {
   --sp-accent: #14b8a6;
   --sp-accent-fg: #5eead4;
   --sp-accent-solid: #0d9488;
+  --sp-accent-soft: rgb(20 184 166 / 0.28);
 }
 [data-sp-accent="orange"] {
   --sp-accent: #f97316;
   --sp-accent-fg: #fdba74;
   --sp-accent-solid: #ea580c;
+  --sp-accent-soft: rgb(249 115 22 / 0.28);
 }
 
 [data-sp-mode="light"][data-sp-accent="blue"] {
   --sp-accent: #2563eb;
   --sp-accent-fg: #1d4ed8;
   --sp-accent-solid: #2563eb;
+  --sp-accent-soft: rgb(37 99 235 / 0.12);
 }
 [data-sp-mode="light"][data-sp-accent="violet"] {
   --sp-accent: #7c3aed;
   --sp-accent-fg: #6d28d9;
   --sp-accent-solid: #6d28d9;
+  --sp-accent-soft: rgb(124 58 237 / 0.12);
 }
 [data-sp-mode="light"][data-sp-accent="teal"] {
   --sp-accent: #0d9488;
   --sp-accent-fg: #0f766e;
   --sp-accent-solid: #0f766e;
+  --sp-accent-soft: rgb(13 148 136 / 0.12);
 }
 [data-sp-mode="light"][data-sp-accent="orange"] {
   --sp-accent: #ea580c;
   --sp-accent-fg: #c2410c;
   --sp-accent-solid: #c2410c;
+  --sp-accent-soft: rgb(234 88 12 / 0.12);
 }
 
 /* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题 */
