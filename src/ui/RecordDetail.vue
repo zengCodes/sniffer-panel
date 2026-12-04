@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, markRaw, nextTick, ref, shallowRef, watch } from 'vue';
-import { store, getOversizedBody } from '../store/records';
+import { store, getBody, getRecord } from '../store/records';
 import { settings } from '../store/settings';
 import { db } from '../capture/db';
 import { isSensitiveHeader, MASK } from '../capture/sensitive';
@@ -22,7 +22,12 @@ const fullBody = ref('');
 const loadingBody = ref(false);
 const copied = ref(false);
 
-const record = computed(() => store.records.find((r) => r.id === store.selectedId) ?? null);
+const record = computed(() => {
+  // 记录对象刻意不做深响应式(大对象不进 Proxy),原地更新靠 selectedVersion 通知;
+  // 按 id 走非响应式索引取,列表批量刷新时详情不必跟着重渲染
+  void store.selectedVersion;
+  return getRecord(store.selectedId);
+});
 
 /**
  * JSON 视图走"偏移索引树":顺序扫一遍原文只记偏移(TypedArray),不 JSON.parse,
@@ -67,22 +72,17 @@ watch(
     fullBody.value = '';
     resetIndex();
     if (id == null) return;
-    let body = record.value?.body ?? '';
-    if (record.value?.oversized) {
-      // 超大响应体:优先读有界内存缓存,其次(持久化开启时)读 IndexedDB
-      const cached = getOversizedBody(id);
-      if (cached != null) {
-        body = cached;
-      } else if (settings.persist) {
-        loadingBody.value = true;
-        const r = await db.get(id);
-        body = r?.body ?? '';
-        loadingBody.value = false;
-      }
+    // 响应体统一存放在 store 的有界缓存里(列表记录只留摘要);持久化开启时可从 IndexedDB 兜底
+    let body = getBody(id) ?? record.value?.body ?? '';
+    if (!body && settings.persist) {
+      loadingBody.value = true;
+      const r = await db.get(id);
+      body = r?.body ?? '';
+      loadingBody.value = false;
     }
     fullBody.value = body;
-    if (!body && record.value?.oversized) {
-      idxError.value = '该超大响应体不在内存缓存中(未开启持久化,或缓存已被淘汰),无法读取详情;可开启持久化后重新请求';
+    if (!body && (record.value?.size ?? 0) > 0) {
+      idxError.value = '该响应体已不在内存缓存中(超出 32MB 预算被淘汰),且未持久化到 IndexedDB,无法读取详情;可开启持久化后重新请求';
       return;
     }
     // 非 JSON 响应(text/plain、text/html 等):不构建索引,提示后自动切到 Raw
@@ -231,7 +231,11 @@ const prettyReqTruncated = computed(() => (prettyReqBody.value?.length ?? 0) > P
 
 function downloadRecord(): void {
   if (!record.value) return;
-  downloadText(`record-${record.value.id}.json`, JSON.stringify(record.value, null, 2));
+  // 响应体不在列表记录里,导出时用详情已读取的全文补回
+  downloadText(
+    `record-${record.value.id}.json`,
+    JSON.stringify({ ...record.value, body: fullBody.value }, null, 2),
+  );
 }
 </script>
 

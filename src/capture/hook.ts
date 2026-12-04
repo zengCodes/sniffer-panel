@@ -1,12 +1,12 @@
 import AjaxInterceptor from 'ajax-hooker';
 import type { CapturedRecord, HeaderPair } from '../types';
-import { addRecord, updateRecord, putOversizedBody } from '../store/records';
+import { addRecord, updateRecord, putBody } from '../store/records';
 import { settings } from '../store/settings';
 import { db } from './db';
 import { maskRecordHeaders } from './sensitive';
 import { logger } from '../debug';
 
-/** body 超过该阈值不进内存面板,只存 IndexedDB(详情按需读取) */
+/** body 超过该阈值标记为"大"(列表徽标 + 详情按需读取) */
 const MAX_INLINE_BODY = 5 * 1024 * 1024;
 /** 流式响应(SSE 等)累积的文本上限 */
 const MAX_STREAM_BODY = 1 * 1024 * 1024;
@@ -115,12 +115,9 @@ export function startCapture(): void {
         if (!streamed) {
           const text = extractBody(request.type, resp);
           record.size = text.length;
-          if (text.length > MAX_INLINE_BODY) {
-            record.oversized = true;
-            putOversizedBody(id, text); // 有界内存缓存,持久化关闭时也能查看超大响应
-          } else {
-            record.body = text;
-          }
+          if (record.size > MAX_INLINE_BODY) record.oversized = true;
+          // 列表记录不内联响应体,统一放有界缓存,详情按 id 取(避免每条记录都背着大字符串)
+          putBody(id, text);
           // 持久化默认关闭;开启时才落库,且敏感头先掩码(明文凭据只存在于内存)
           if (settings.persist) {
             db.put({ ...maskRecordHeaders(record), body: text });

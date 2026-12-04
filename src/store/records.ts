@@ -1,13 +1,24 @@
-import { reactive } from 'vue';
+import { markRaw, shallowReactive } from 'vue';
 import type { CapturedRecord } from '../types';
 
 /**
  * 内存窗口上限:列表只渲染摘要;超出后淘汰最旧记录。
- * 完整记录仅在持久化开关开启时写入 IndexedDB(默认关闭),导出时优先从库里取。
+ * 列表是虚拟滚动,渲染成本与条数无关,上限可以放心放大。
  */
-const MAX_MEM = 300;
+const MAX_MEM = 2000;
 
-export const store = reactive({
+/**
+ * 批量入库间隔:请求可能成批到达(瓦片、轮询),逐条 push 会触发逐条全量过滤 + 重渲染。
+ * 先进非响应式缓冲,每 100ms 合并刷新一次,渲染次数降到原来的十分之一以下。
+ */
+const FLUSH_MS = 100;
+
+/**
+ * 浅响应式:records 数组本身参与响应,数组里的记录对象保持原始引用(markRaw)。
+ * 记录里带着 headers / body 等大对象,深代理既慢又没必要——列表只读摘要字段。
+ * 内容更新(流式响应等)通过 version 递增通知视图。
+ */
+export const store = shallowReactive({
   records: [] as CapturedRecord[],
   open: false,
   unread: 0,
@@ -15,44 +26,104 @@ export const store = reactive({
   methodFilter: '' as string,
   statusFilter: '' as string,
   selectedId: null as string | null,
+  /** 记录内容变化计数:流式响应等原地更新后递增,驱动依赖列表的视图重算 */
+  version: 0,
+  /** 当前选中记录的内容变化计数:避免列表批量刷新时详情面板跟着整块重渲染 */
+  selectedVersion: 0,
 });
 
 /**
- * 超大响应体(>5MB)不进列表 body,放这里供详情按需读取:
- * - 持久化关闭时这是唯一副本(有界,防止长会话页面撑爆内存)
- * - 持久化开启时 IndexedDB 也有,这里作为热缓存
+ * 响应体统一放这里,列表记录里不再持有 body:
+ * - 列表只需要 size,body 内联会让每条记录都背着几十 KB ~ 5MB 的字符串,GC 与内存都吃紧
+ * - 有界缓存(按插入顺序淘汰),详情按 id 取;持久化开启时可从 IndexedDB 兜底
  */
-const OVERSIZED_MEM_LIMIT = 32 * 1024 * 1024;
-const oversizedCache = new Map<string, string>();
-let oversizedBytes = 0;
+const BODY_MEM_LIMIT = 32 * 1024 * 1024;
+const bodies = new Map<string, string>();
+let bodyBytes = 0;
 
-export function putOversizedBody(id: string, body: string): void {
-  const prev = oversizedCache.get(id);
-  if (prev != null) oversizedBytes -= prev.length;
-  oversizedCache.set(id, body);
-  oversizedBytes += body.length;
-  while (oversizedBytes > OVERSIZED_MEM_LIMIT && oversizedCache.size > 1) {
-    const first = oversizedCache.keys().next().value as string;
-    oversizedBytes -= (oversizedCache.get(first) as string).length;
-    oversizedCache.delete(first);
+export function putBody(id: string, body: string): void {
+  const prev = bodies.get(id);
+  if (prev != null) {
+    bodyBytes -= prev.length;
+    bodies.delete(id); // 删了再塞:保持 Map 插入顺序即淘汰顺序
+  }
+  bodies.set(id, body);
+  bodyBytes += body.length;
+  while (bodyBytes > BODY_MEM_LIMIT && bodies.size > 1) {
+    const first = bodies.keys().next().value as string;
+    bodyBytes -= (bodies.get(first) as string).length;
+    bodies.delete(first);
   }
 }
 
-export function getOversizedBody(id: string): string | null {
-  return oversizedCache.get(id) ?? null;
+export function getBody(id: string): string | null {
+  return bodies.get(id) ?? null;
+}
+
+function dropBody(id: string): void {
+  const prev = bodies.get(id);
+  if (prev == null) return;
+  bodyBytes -= prev.length;
+  bodies.delete(id);
+}
+
+/** 待入库缓冲(非响应式,避免每条请求都触发渲染) */
+const pending: CapturedRecord[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** id → 记录(非响应式索引):详情按 id 直取,不必依赖 records 数组身份,避免批量刷新牵连详情重渲染 */
+const byId = new Map<string, CapturedRecord>();
+
+export function getRecord(id: string | null): CapturedRecord | null {
+  return id == null ? null : (byId.get(id) ?? null);
+}
+
+function flush(): void {
+  flushTimer = undefined;
+  if (!pending.length) return;
+  const batch = pending.splice(0);
+  const all = store.records.concat(batch);
+  const overflow = Math.max(0, all.length - MAX_MEM);
+  let next = all;
+  if (overflow) {
+    // 淘汰最旧:同步清索引;选中的记录被淘汰时收起详情
+    const evicted = all.slice(0, overflow);
+    for (const r of evicted) {
+      byId.delete(r.id);
+      dropBody(r.id);
+    }
+    if (evicted.some((r) => r.id === store.selectedId)) store.selectedId = null;
+    next = all.slice(overflow);
+  }
+  // 整组替换数组:配合 shallowReactive 只触发一次依赖更新
+  store.records = next;
+  store.version++;
+  if (!store.open) store.unread += batch.length;
+}
+
+function scheduleFlush(): void {
+  if (flushTimer !== undefined) return;
+  // 用 setTimeout 而不是 rAF:后台标签页的 rAF 会被暂停,抓包不能因此停摆
+  flushTimer = setTimeout(flush, FLUSH_MS);
 }
 
 export function addRecord(record: CapturedRecord): void {
-  store.records.push(record);
-  if (store.records.length > MAX_MEM) {
-    store.records.splice(0, store.records.length - MAX_MEM);
-  }
-  if (!store.open) store.unread++;
+  // 记录对象不进入响应式代理
+  const raw = markRaw(record);
+  byId.set(raw.id, raw);
+  pending.push(raw);
+  scheduleFlush();
 }
 
 export function updateRecord(id: string, patch: Partial<CapturedRecord>): void {
-  const r = store.records.find((x) => x.id === id);
-  if (r) Object.assign(r, patch);
+  const r = byId.get(id);
+  if (!r) return;
+  const { body, ...rest } = patch;
+  if (Object.keys(rest).length) Object.assign(r, rest);
+  if (body !== undefined) putBody(id, body);
+  store.version++;
+  // 只有被选中的记录变化才需要刷新详情,列表批量刷新不牵连详情
+  if (id === store.selectedId) store.selectedVersion++;
 }
 
 export function selectRecord(id: string | null): void {
@@ -60,9 +131,12 @@ export function selectRecord(id: string | null): void {
 }
 
 export function clearAll(): void {
-  store.records.splice(0);
+  pending.length = 0;
+  byId.clear();
+  store.records = [];
   store.selectedId = null;
   store.unread = 0;
-  oversizedCache.clear();
-  oversizedBytes = 0;
+  store.version++;
+  bodies.clear();
+  bodyBytes = 0;
 }

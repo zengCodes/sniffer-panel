@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { store, clearAll, getOversizedBody } from '../store/records';
+import { store, clearAll, getBody } from '../store/records';
 import { settings, themeAttrs } from '../store/settings';
 import { db } from '../capture/db';
 import { maskRecordHeaders } from '../capture/sensitive';
@@ -94,7 +94,7 @@ async function exportAll(): Promise<void> {
         sensitiveHeadersMasked: true,
         records: records.map((r) => ({
           ...maskRecordHeaders(r),
-          body: r.body || getOversizedBody(r.id) || '',
+          body: r.body || getBody(r.id) || '',
         })),
       },
       null,
