@@ -74,6 +74,14 @@
   --sp-accent-solid: #2563eb;
   --sp-accent-soft: rgb(59 130 246 / 0.30);
   /*
+   * 选中行 / 激活项(accent-soft)上的弱化文字。
+   * accent-soft 把底色亮度抬高近一个数量级,普通底上"刚好能看见"的 faint / ghost 到这里只剩
+   * 1.6~2.7:1,10px 的字节数、耗时基本读不出来;所以给两级单独取值,由 .sp-on-soft 覆盖使用,
+   * 组件里仍写 text-sp-faint / text-sp-ghost。
+   */
+  --sp-soft-faint: #b9b9c0;
+  --sp-soft-ghost: #9c9ca4;
+  /*
    * Tailwind 4 的边框类写成 `border-left-style: var(--tw-border-style)`,默认值靠 @property 注册提供;
    * 而 @property 在 Shadow DOM 内不生效,变量缺失会让边框样式回退为 none(宽度算成 0),
    * 面板里所有 1px 分隔线和选中行竖条都画不出来。这里显式给默认值兜底。
@@ -81,9 +89,15 @@
   --tw-border-style: solid;
 }
 
-/* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题 */
+/*
+ * 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题;
+ * 基准字号一并写死:面板里的长度已全部 px 化(构建期 rem → px),组件也都用 text-xs/text-sm
+ * 之类的显式字号,但表单控件(`button` 等走 preflight 的 `font: inherit`)仍可能被宿主的
+ * text-size-adjust / 默认字号设置带偏,这里给"没有显式字号的文本"一个确定基准。
+ */
 .sp-root {
   color-scheme: dark;
+  font-size: 16px;
 }
 
 /* ---------- 浅色:语义色整体加深一级,保证白底对比度 ---------- */
@@ -112,6 +126,9 @@
   --sp-bool: #7e22ce;
   /* 浅色下强调色底本身更深,12% 足够辨认且不糊住文字 */
   --sp-accent-soft: rgb(37 99 235 / 0.12);
+  /* 浅色 accent-soft 对白底的压暗有限,弱化文字只比常规取值深一档即可 */
+  --sp-soft-faint: #565660;
+  --sp-soft-ghost: #6a6972;
 }
 
 /* ---------- 强调色:四个预设,深色取亮阶、浅色取暗阶 ---------- */
@@ -165,10 +182,22 @@
   --sp-accent-soft: rgb(234 88 12 / 0.12);
 }
 
+/*
+ * 强调色底上的弱化文字:给选中行 / 激活项套上即可。
+ * 只改这两个变量的取值,不动组件里的 text-sp-faint / text-sp-ghost,也不影响未选中行;
+ * 两级之间仍保持亮度差,弱化层级不会被拉平。
+ */
+.sp-on-soft {
+  --sp-faint: var(--sp-soft-faint);
+  --sp-ghost: var(--sp-soft-ghost);
+}
+
 /* 面板内原生控件(select 弹层、下拉箭头、滚动条)跟随当前主题 */
 .sp-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--sp-scrollbar) transparent;
+  /* 滚到边界时不再把剩余滚动交给页面:否则面板里滚到顶/底,背后的整页会跟着动 */
+  overscroll-behavior: contain;
 }
 .sp-scroll::-webkit-scrollbar {
   width: 8px;

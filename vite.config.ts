@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import monkey from 'vite-plugin-monkey';
+import { remToPx } from './scripts/postcss-rem-to-px.ts';
 
 // 用户脚本构建配置:产物为单文件 .user.js,Vue 与全部样式内联,离线可用
 
@@ -22,6 +23,11 @@ export default defineConfig({
   server: {
     port: 5277,
     strictPort: true,
+  },
+  // 面板 CSS 里的 rem 统一折算成 px:rem 始终相对宿主页面 <html> 的字号,
+  // Shadow DOM 挡不住,站点改根字号会连带缩放面板(见 scripts/postcss-rem-to-px.ts)
+  css: {
+    postcss: { plugins: [remToPx()] },
   },
   plugins: [
     vue(),

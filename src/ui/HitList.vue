@@ -52,7 +52,7 @@ const items = computed<Item[]>(() => {
       v-for="it in items"
       :key="it.i"
       class="flex cursor-pointer items-center gap-2 px-3 py-0.5 font-mono text-[11px] hover:bg-sp-hover"
-      :class="it.i === active ? 'bg-sp-accent-soft' : ''"
+      :class="it.i === active ? 'sp-on-soft bg-sp-accent-soft' : ''"
       :title="it.path"
       @click="emit('select', it.i)"
     >

@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
             class="cursor-pointer overflow-hidden border-l-2 px-3 py-2 transition-colors"
             :class="
               r.id === store.selectedId
-                ? 'border-sp-accent bg-sp-accent-soft'
+                ? 'sp-on-soft border-sp-accent bg-sp-accent-soft'
                 : 'border-transparent hover:bg-sp-hover'
             "
             @click="selectRecord(r.id)"
@@ -120,7 +120,8 @@ onBeforeUnmount(() => {
               <span v-if="r.oversized" class="rounded bg-sp-warn/15 px-1.5 py-0.5 text-[10px] text-sp-warn">大</span>
               <span class="ml-auto font-mono text-[10px] text-sp-faint">{{ fmtBytes(r.size) }}</span>
             </div>
-            <div class="mt-1 truncate font-mono text-xs text-sp-body" :title="r.url">{{ shortUrl(r.url) }}</div>
+            <!-- 选中行把 URL 提到主文字色:强调色底上比 body 更抓眼,也是这一行的视觉锚点 -->
+            <div class="mt-1 truncate font-mono text-xs" :class="r.id === store.selectedId ? 'text-sp-fg' : 'text-sp-body'" :title="r.url">{{ shortUrl(r.url) }}</div>
             <div class="mt-0.5 font-mono text-[10px] text-sp-ghost">{{ fmtDuration(r.duration) }} · {{ relTime(r.ts) }}</div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { store, clearAll, getBody } from '../store/records';
 import { settings, themeAttrs } from '../store/settings';
 import { db } from '../capture/db';
@@ -11,6 +11,7 @@ import RecordList from './RecordList.vue';
 import RecordDetail from './RecordDetail.vue';
 import ThemeMenu from './ThemeMenu.vue';
 import { requestBodySearch } from './bodySearch';
+import { lockPageScroll, unlockPageScroll } from './scrollLock';
 
 /**
  * 面板主体(标题栏 + 列表 + 详情),两种宿主共用:
@@ -27,6 +28,18 @@ const emit = defineEmits<{
   /** 请求关闭(独立窗口宿主下由 popout.ts 关闭窗口) */
   close: [];
 }>();
+
+/**
+ * 页面内抽屉打开期间锁住宿主页面滚动:全局滚动条不再露在面板边缘,面板内滚动也不会带动整页。
+ * 独立窗口有自己的文档(popout.ts 已设 overflow:hidden),不碰宿主页面。
+ */
+const locksPageScroll = !props.popout;
+onMounted(() => {
+  if (locksPageScroll) lockPageScroll();
+});
+onBeforeUnmount(() => {
+  if (locksPageScroll) unlockPageScroll();
+});
 
 /** 状态码区间筛选:err 表示未收到响应(网络层失败) */
 function matchStatus(status: number, f: string): boolean {

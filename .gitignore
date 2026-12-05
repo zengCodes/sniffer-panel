@@ -29,6 +29,9 @@ public/api/huge.json
 # ZCode 会话工作目录(计划文件等),不入库
 .zcode/
 
+# WorkBuddy 会话工作目录(记忆日志等),不入库
+.workbuddy/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

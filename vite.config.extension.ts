@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import { remToPx } from './scripts/postcss-rem-to-px.ts';
 
 // 浏览器扩展构建配置(MV3):产物为 dist-extension/ 解包目录,
 // 再由 scripts/pack-extension.mjs 打成 dist-extension.zip(商店发布格式)。
@@ -44,6 +45,10 @@ function copyExtensionAssets(): Plugin {
 
 export default defineConfig({
   plugins: [vue(), tailwindcss(), copyExtensionAssets()],
+  // 与油猴配置一致:面板 CSS 的 rem 折算成 px,避免宿主页面根字号影响面板尺寸
+  css: {
+    postcss: { plugins: [remToPx()] },
+  },
   // 扩展只需要 JS + manifest + 图标;publicDir(demo.html、api 测试大文件等)不拷入,避免 zip 虚胖
   publicDir: false,
   build: {

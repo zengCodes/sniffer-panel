@@ -37,6 +37,7 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 - **浮动按钮可拖动**:右下角"抓包"按钮按住即可拖到任意位置,位置自动记住(刷新不丢),右键一键复位;拖动与点击自动区分,不会"拖一下就打开面板";
 - **弹出为独立窗口**:面板标题栏一键弹出成独立浏览器窗口,可拖到其他屏幕与页面并排对照;窗口内就是完整面板,与页面实时同步(记录、筛选、开关都是同一份数据),再点一下收回页面内。
 - **主题切换**:标题栏的调色板按钮,外观支持深色(默认)/ 浅色 / 跟随系统,强调色四选一(蓝 / 紫 / 青 / 橙);浅色下状态色自动加深一档保证对比度,选择按站点记住。
+- **样式完全隔离**:面板挂在 Shadow DOM 里,长度单位在构建期统一折算成 px(Tailwind 默认刻度全是 rem,而 `rem` 永远相对宿主页面 `<html>` 的字号解析,Shadow DOM 挡不住)——站点把根字号改成 `62.5%`、开启移动端字号放大之类,面板的字号与间距都不会跟着缩;宿主的 `!important` 规则也压不过面板宿主上的内联 `!important` 基础样式。
 - **未读提醒**:面板关着的时候,浮动按钮上有未读角标(99+ 封顶)。
 
 ## 安全设计(认真做的)
@@ -178,6 +179,7 @@ extension/
 ├── manifest.json        # 扩展 manifest 模板(MV3 + world MAIN;version 为占位,构建时从 package.json 注入)
 vite.config.extension.ts # 扩展构建配置(与油猴共用 src/main.ts 入口,lib mode 输出 IIFE)
 scripts/
+├── postcss-rem-to-px.ts # 构建期把面板 CSS 的 rem 折算成 px(rem 相对宿主 <html> 字号,Shadow DOM 挡不住)
 ├── make-logo-assets.py  # LOGO 缩放出各尺寸 favicon(含扩展图标 48px)
 └── pack-extension.mjs   # 把 dist-extension/ 打成商店发布格式 zip(根目录即 manifest.json),并幂等补 git 版本 tag v<package.json 版本号>(产物已提交才打)
 ```
@@ -193,6 +195,7 @@ dist-extension.zip           # 扩展发布包(zip 根即 manifest.json)
 ## 已知限制
 
 - 二进制响应(Blob / ArrayBuffer / FormData)只显示大小,不解码;
+- 面板字号固定(以 16px 为基准、长度全部 px 化),不跟随浏览器"默认字号"偏好缩放——这是为了不被宿主站点根字号带跑而做的取舍;
 - 内存列表默认只保留最近 2000 条,更早的记录会被淘汰;需要跨会话追溯请开启持久化(最多 1000 条,保留 7 天);
 - 个别站点 CSP 严格或注入时序特殊,可能抓不全(`@grant none` 脚本的固有情况);
 - 页面上下文运行意味着页面可检测到脚本存在,详见上文"安全设计"第 7 条;

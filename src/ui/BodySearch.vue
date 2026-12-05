@@ -84,7 +84,7 @@ const counter = computed(() => {
       <option value="value">仅值</option>
     </select>
 
-    <span class="w-[5.5rem] shrink-0 text-center font-mono text-[11px]" :class="s.scanning ? 'text-sp-muted' : total ? 'text-sp-fg' : 'text-sp-faint'">
+    <span class="w-[88px] shrink-0 text-center font-mono text-[11px]" :class="s.scanning ? 'text-sp-muted' : total ? 'text-sp-fg' : 'text-sp-faint'">
       {{ counter }}
     </span>
     <button

@@ -62,7 +62,7 @@ const fabTitle = computed(() => {
   <button
     ref="btn"
     type="button"
-    class="fixed z-[2147483647] flex w-max select-none items-center gap-2 rounded-full bg-sp-bg/90 py-2.5 pr-4 pl-4 text-sp-fg shadow-lg shadow-black/40 ring-1 ring-sp-border backdrop-blur touch-none whitespace-nowrap"
+    class="fixed z-[2147483647] flex w-max select-none items-center gap-2 rounded-full bg-sp-bg/90 py-2.5 pr-4 pl-4 text-sm text-sp-fg shadow-lg shadow-black/40 ring-1 ring-sp-border backdrop-blur touch-none whitespace-nowrap"
     :class="[
       pos ? '-translate-x-1/2 -translate-y-1/2' : 'right-5 bottom-5',
       dragging ? 'cursor-grabbing transition-none' : 'cursor-grab transition-all hover:scale-105 hover:bg-sp-elev/90 active:scale-95',

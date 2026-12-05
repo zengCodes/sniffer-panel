@@ -40,6 +40,30 @@ const MUTED_EVENTS = [
 ] as const;
 
 /**
+ * 宿主的强制基础样式。
+ * `all:initial` 负责切断从页面继承下来的字号 / 字体 / 颜色等;逐条 `!important` 是因为
+ * 页面可以用 `div{...!important}`、`*{...!important}` 这类规则命中注入的宿主,
+ * 而**内联的非 important 声明压不过页面里的 important 声明**,只有内联 important 必胜。
+ * 字号显式锁成 16px:面板内长度已全部 px 化(见 scripts/postcss-rem-to-px.ts),
+ * 这里保证没有显式字号的元素也从固定基准继承,不跟浏览器"默认字号"设置漂移。
+ * text-size-adjust 100%:关掉移动端页面级字号放大,避免面板被二次缩放。
+ */
+const HOST_BASE_STYLE =
+  'all:initial!important;position:fixed!important;z-index:2147483647!important;' +
+  'font-size:16px!important;line-height:normal!important;' +
+  'text-size-adjust:100%!important;-webkit-text-size-adjust:100%!important;';
+
+/** 把 `a:b;c:d` 逐条补上 !important(调用方传的定位样式同样要不被页面覆盖) */
+function forceImportant(style: string): string {
+  return style
+    .split(';')
+    .map((decl) => decl.trim())
+    .filter(Boolean)
+    .map((decl) => `${decl}!important`)
+    .join(';');
+}
+
+/**
  * 在指定文档里建一个 Shadow DOM 宿主,返回 Vue 应用的挂载点(已注入样式与事件隔离)。
  * 页面内面板传主文档;弹出窗口形态传 window.open 出来的文档,样式隔离方式完全一致。
  * @param hostStyle 宿主的定位样式;宿主统一 all:initial,内部元素自行定位
@@ -47,7 +71,7 @@ const MUTED_EVENTS = [
 export function attachShadowPanel(doc: Document, css: string, hostId: string, hostStyle: string): HTMLElement {
   const host = doc.createElement('div');
   host.id = hostId;
-  host.style.cssText = `all:initial;z-index:2147483647;${hostStyle}`;
+  host.style.cssText = HOST_BASE_STYLE + forceImportant(hostStyle);
   (doc.documentElement || doc.body).appendChild(host);
 
   const root = host.attachShadow({ mode: 'open' });

@@ -229,7 +229,7 @@ defineExpose({ reveal });
       <div
         :data-node="node"
         class="flex cursor-pointer items-center gap-1 rounded py-0.5 hover:bg-sp-hover"
-        :class="isActive ? 'bg-sp-accent-soft ring-1 ring-inset ring-sp-accent/40' : ''"
+        :class="isActive ? 'sp-on-soft bg-sp-accent-soft ring-1 ring-inset ring-sp-accent/40' : ''"
         title="双击复制子树 JSON"
         @click="toggle"
         @dblclick="copySubtree"
@@ -285,7 +285,7 @@ defineExpose({ reveal });
       v-else
       :data-node="node"
       class="flex min-w-0 items-baseline gap-1 rounded py-0.5 hover:bg-sp-hover"
-      :class="isActive ? 'bg-sp-accent-soft ring-1 ring-inset ring-sp-accent/40' : ''"
+      :class="isActive ? 'sp-on-soft bg-sp-accent-soft ring-1 ring-inset ring-sp-accent/40' : ''"
       title="双击复制值"
       @dblclick="copyLeaf"
     >
