@@ -11,7 +11,7 @@ export interface CapturedRecord {
   /** 响应完成时间戳 */
   ts: number;
   /** 请求来源 */
-  source: 'xhr' | 'fetch';
+  source: 'xhr' | 'fetch' | 'jsonp';
   method: string;
   url: string;
   status: number;

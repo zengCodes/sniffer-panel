@@ -23,8 +23,8 @@ export const store = shallowReactive({
   open: false,
   unread: 0,
   filter: '',
-  /** 搜索范围:false 只匹配 URL / 方法 / 状态码,true 额外扫描请求体 / 响应体 / 头 */
-  contentSearch: false,
+  /** 搜索范围:true 扫描请求体 / 响应体 / 头 / URL,false 只匹配 URL / 方法 / 状态码 */
+  contentSearch: true,
   methodFilter: '' as string,
   statusFilter: '' as string,
   selectedId: null as string | null,

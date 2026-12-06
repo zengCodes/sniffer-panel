@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ⚡接口抓包面板｜网络请求监控·JSON查看器
 // @namespace    sniffer-panel
-// @version      0.1.11
+// @version      0.1.12
 // @author       sniffer-panel
 // @description  🔎 大 JSON 也能秒搜:30MB+ 响应体 Ctrl+F 直接搜,支持正则 / 仅键 / 仅值,结果带 JSONPath 逐个跳转 ｜ 🌳 JSON 树逐层展开、双击复制 ｜ 🔍 fetch / XHR / SSE 全量捕获 ｜ 📦 一键导出 JSON ｜ 🛡️ 纯本地不上传 ｜ ⚡ 右下角一键打开,不用开 DevTools,任意网站装上即用。
 // @license      MIT
@@ -43,7 +43,7 @@
 		};
 		return { message: String(e) };
 	}
-	function emit$1(entry) {
+	function emit$2(entry) {
 		buffer.push(entry);
 		if (buffer.length > BUFFER_MAX) buffer.shift();
 		if (entry.level === "error" || debugEnabled()) {
@@ -58,7 +58,7 @@
 	}
 	var logger = {
 		debug(category, action, ctx) {
-			emit$1({
+			emit$2({
 				t: Date.now(),
 				level: "debug",
 				category,
@@ -67,7 +67,7 @@
 			});
 		},
 		info(category, action, ctx) {
-			emit$1({
+			emit$2({
 				t: Date.now(),
 				level: "info",
 				category,
@@ -76,7 +76,7 @@
 			});
 		},
 		warn(category, action, ctx) {
-			emit$1({
+			emit$2({
 				t: Date.now(),
 				level: "warn",
 				category,
@@ -85,7 +85,7 @@
 			});
 		},
 		error(category, action, ctx, e) {
-			emit$1({
+			emit$2({
 				t: Date.now(),
 				level: "error",
 				category,
@@ -3493,7 +3493,7 @@
 	var getModelModifiers = (props, modelName) => {
 		return modelName === "modelValue" || modelName === "model-value" ? props.modelModifiers : props[`${modelName}Modifiers`] || props[`${camelize(modelName)}Modifiers`] || props[`${hyphenate(modelName)}Modifiers`];
 	};
-	function emit(instance, event, ...rawArgs) {
+	function emit$1(instance, event, ...rawArgs) {
 		if (instance.isUnmounted) return;
 		const props = instance.vnode.props || EMPTY_OBJ;
 		let args = rawArgs;
@@ -4965,7 +4965,7 @@
 		};
 		instance.ctx = { _: instance };
 		instance.root = parent ? parent.root : instance;
-		instance.emit = emit.bind(null, instance);
+		instance.emit = emit$1.bind(null, instance);
 		if (vnode.ce) vnode.ce(instance);
 		return instance;
 	}
@@ -5821,7 +5821,7 @@
 		open: false,
 		unread: 0,
 		filter: "",
-		contentSearch: false,
+		contentSearch: true,
 		methodFilter: "",
 		statusFilter: "",
 		selectedId: null,
@@ -6105,10 +6105,183 @@
 			resHeaders: maskHeaders(record.resHeaders)
 		};
 	}
-	var MAX_INLINE_BODY = 5242880;
-	var MAX_STREAM_BODY = 1048576;
 	var seq$1 = 0;
 	var TAB_ID = Math.random().toString(36).slice(2, 10);
+	function nextRecordId() {
+		return `${TAB_ID}-${++seq$1}`;
+	}
+	var MAX_INLINE_BODY$1 = 5242880;
+	var MAX_PENDING = 100;
+	var pendingByCallback = new Map();
+	var wrappedCallbacks = new Set();
+	var processedScripts = new WeakSet();
+	function resolveCallback(src) {
+		try {
+			const u = new URL(src, document.baseURI);
+			const name = u.searchParams.get("callback") || u.searchParams.get("cb") || u.searchParams.get("jsonp");
+			if (!name || !/^[A-Za-z_$][\w$]*$/.test(name)) return null;
+			return {
+				name,
+				url: u.href
+			};
+		} catch {
+			return null;
+		}
+	}
+	function toBody(data) {
+		if (typeof data === "string") return data;
+		if (data === void 0) return "";
+		try {
+			return JSON.stringify(data) ?? String(data);
+		} catch {
+			return String(data);
+		}
+	}
+	function emit(p, data) {
+		if (!settings.capture) return;
+		const text = toBody(data);
+		const record = {
+			id: nextRecordId(),
+			ts: Date.now(),
+			source: "jsonp",
+			method: "GET",
+			url: p.url,
+			status: 200,
+			statusText: "OK",
+			duration: Math.round(performance.now() - p.start),
+			contentType: "application/javascript; jsonp",
+			reqHeaders: [],
+			resHeaders: [],
+			reqBody: "",
+			body: "",
+			size: text.length,
+			oversized: text.length > MAX_INLINE_BODY$1,
+			streamed: false
+		};
+		putBody(record.id, text);
+		if (settings.persist) db.put({
+			...maskRecordHeaders(record),
+			body: text
+		});
+		addRecord(record);
+		logger.debug("capture", "jsonp", {
+			url: p.url,
+			size: text.length
+		});
+	}
+	function installCallback(name, p) {
+		const queue = pendingByCallback.get(name) ?? [];
+		queue.push(p);
+		if (queue.length > MAX_PENDING) queue.shift();
+		pendingByCallback.set(name, queue);
+		if (wrappedCallbacks.has(name)) return;
+		wrappedCallbacks.add(name);
+		const target = window;
+		let impl = typeof target[name] === "function" ? target[name] : void 0;
+		const wrapper = function(...args) {
+			try {
+				const cur = pendingByCallback.get(name)?.shift();
+				if (cur) emit(cur, args[0]);
+			} catch (e) {
+				logger.error("capture", "jsonp-callback-failed", { name }, e);
+			}
+			return impl?.apply(this, args);
+		};
+		try {
+			Object.defineProperty(target, name, {
+				configurable: true,
+				enumerable: true,
+				get: () => wrapper,
+				set: (fn) => {
+					impl = typeof fn === "function" ? fn : void 0;
+				}
+			});
+		} catch {
+			try {
+				target[name] = wrapper;
+				logger.debug("capture", "jsonp-fallback-assign", { name });
+			} catch {
+				logger.debug("capture", "jsonp-skip-locked", { name });
+			}
+		}
+	}
+	function handleScript(el, start) {
+		if (processedScripts.has(el)) return;
+		const src = el.src;
+		if (!src) return;
+		const info = resolveCallback(src);
+		if (!info) return;
+		processedScripts.add(el);
+		installCallback(info.name, {
+			url: info.url,
+			start: start ?? performance.now()
+		});
+	}
+	function scanNode(node) {
+		if (node instanceof HTMLScriptElement) {
+			handleScript(node);
+			return;
+		}
+		if (!(node instanceof Element) || !node.firstElementChild) return;
+		for (const s of Array.from(node.querySelectorAll("script"))) if (s instanceof HTMLScriptElement) handleScript(s);
+	}
+	function hookInsertion() {
+		const origAppend = Node.prototype.appendChild;
+		Node.prototype.appendChild = function(node) {
+			const result = origAppend.call(this, node);
+			try {
+				scanNode(node);
+			} catch {}
+			return result;
+		};
+		const origInsert = Node.prototype.insertBefore;
+		Node.prototype.insertBefore = function(node, child) {
+			const result = origInsert.call(this, node, child);
+			try {
+				scanNode(node);
+			} catch {}
+			return result;
+		};
+		const desc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, "src");
+		if (desc?.set && desc.configurable) Object.defineProperty(HTMLScriptElement.prototype, "src", {
+			...desc,
+			set(value) {
+				desc.set.call(this, value);
+				try {
+					handleScript(this);
+				} catch {}
+			}
+		});
+	}
+	function observeInsertions() {
+		const start = () => {
+			const root = document.documentElement;
+			if (!root) {
+				document.addEventListener("readystatechange", start, { once: true });
+				return;
+			}
+			new MutationObserver((records) => {
+				for (const r of records) for (const n of Array.from(r.addedNodes)) try {
+					scanNode(n);
+				} catch {}
+			}).observe(root, {
+				childList: true,
+				subtree: true
+			});
+		};
+		start();
+	}
+	function startJsonpCapture() {
+		try {
+			hookInsertion();
+			observeInsertions();
+			logger.debug("capture", "jsonp-hook-start");
+		} catch (e) {
+			logger.error("capture", "jsonp-hook-failed", void 0, e);
+		}
+	}
+	var MAX_INLINE_BODY = 5242880;
+	var MAX_STREAM_BODY = 1048576;
 	function headersToPairs(h) {
 		const out = [];
 		try {
@@ -6147,9 +6320,20 @@
 			let myId = "";
 			let streamBuf = "";
 			let lastStreamFlush = 0;
+			let streamDecoder = null;
+			let streamFlushTimer;
+			const flushStream = () => {
+				clearTimeout(streamFlushTimer);
+				streamFlushTimer = void 0;
+				if (myId) updateRecord(myId, {
+					body: streamBuf,
+					size: streamBuf.length,
+					streamed: true
+				});
+			};
 			request.response = (resp) => {
 				try {
-					const id = `${TAB_ID}-${++seq$1}`;
+					const id = nextRecordId();
 					myId = id;
 					const contentType = resp.headers?.get("content-type") ?? "";
 					const streamed = resp.text === void 0 && resp.json === void 0 && resp.response === void 0 && resp.responseText === void 0;
@@ -6180,7 +6364,7 @@
 							...maskRecordHeaders(record),
 							body: text
 						});
-					}
+					} else if (!streamDecoder) streamDecoder = new TextDecoder();
 					addRecord(record);
 					logger.debug("capture", "response", {
 						method: record.method,
@@ -6197,23 +6381,25 @@
 				}
 			};
 			request.onStreamChunk = (chunk) => {
-				if (!myId) return;
-				if (streamBuf.length < MAX_STREAM_BODY) {
-					streamBuf += chunk.text;
+				const text = chunk.raw ? (streamDecoder ??= new TextDecoder()).decode(chunk.raw, { stream: true }) : chunk.text ?? "";
+				if (myId && streamBuf.length < MAX_STREAM_BODY) {
+					streamBuf += text;
+					if (streamBuf.length > MAX_STREAM_BODY) streamBuf = streamBuf.slice(0, MAX_STREAM_BODY);
 					const now = performance.now();
 					if (now - lastStreamFlush > 500 || streamBuf.length >= MAX_STREAM_BODY) {
 						lastStreamFlush = now;
-						updateRecord(myId, {
-							body: streamBuf,
-							size: streamBuf.length,
-							streamed: true
-						});
+						flushStream();
+					} else {
+						clearTimeout(streamFlushTimer);
+						streamFlushTimer = setTimeout(flushStream, 300);
 					}
 				}
+				return text;
 			};
 			return request;
 		});
 		interceptor.inject();
+		startJsonpCapture();
 		logger.debug("capture", "hook-injected");
 	}
 	function fmtBytes(n) {
@@ -6379,15 +6565,26 @@
 			lens
 		};
 	}
+	function charWidth(c) {
+		return c >= 4352 && (c <= 4447 || c === 9001 || c === 9002 || c >= 11904 && c <= 42191 && c !== 12351 || c >= 44032 && c <= 55203 || c >= 63744 && c <= 64255 || c >= 65072 && c <= 65135 || c >= 65280 && c <= 65376 || c >= 65504 && c <= 65510 || c >= 127744 && c <= 129791 || c >= 131072 && c <= 262141) ? 2 : 1;
+	}
 	function buildVisualLines(text, wrap) {
-		const w = Math.max(1, wrap);
+		const w = Math.max(1, Math.floor(wrap));
 		if (!text.length) return Uint32Array.of(0, 0);
 		const starts = [0];
 		let lineStart = 0;
 		for (;;) {
 			const nl = text.indexOf("\n", lineStart);
 			const lineEnd = nl === -1 ? text.length : nl + 1;
-			for (let s = lineStart + w; s < lineEnd; s += w) starts.push(s);
+			let width = 0;
+			for (let i = lineStart; i < lineEnd; i++) {
+				const cw = charWidth(text.charCodeAt(i));
+				if (width > 0 && width + cw > w) {
+					starts.push(i);
+					width = 0;
+				}
+				width += cw;
+			}
 			if (nl === -1) break;
 			lineStart = lineEnd;
 		}

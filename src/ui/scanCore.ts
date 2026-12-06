@@ -151,19 +151,46 @@ export async function scanText(text: string, query: string, o: ScanOptions = {})
   return { offsets, lens };
 }
 
+/** 估算字符显示宽度:全角 / CJK / emoji 按 2,其余按 1(等宽字体下的近似比例) */
+function charWidth(c: number): number {
+  const wide =
+    c >= 0x1100 &&
+    (c <= 0x115f ||
+      c === 0x2329 ||
+      c === 0x232a ||
+      (c >= 0x2e80 && c <= 0xa4cf && c !== 0x303f) ||
+      (c >= 0xac00 && c <= 0xd7a3) ||
+      (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xfe30 && c <= 0xfe6f) ||
+      (c >= 0xff00 && c <= 0xff60) ||
+      (c >= 0xffe0 && c <= 0xffe6) ||
+      (c >= 0x1f300 && c <= 0x1faff) ||
+      (c >= 0x20000 && c <= 0x3fffd));
+  return wide ? 2 : 1;
+}
+
 /**
- * 视觉行表:真实行按 \n 切分,超长行再按 wrap 字符切段(单行几十 MB 的 JSON 也能虚拟滚动),
+ * 视觉行表:真实行按 \n 切分,超长行再按显示宽度切段(单行几十 MB 的 JSON 也能虚拟滚动),
  * 返回每段起始偏移,末尾附 text.length 作哨兵,第 i 行的范围即 [lines[i], lines[i+1])。
+ * 宽度按等宽字符估算:中文 / 全角按 2,避免按字符数切段后中文行超出容器被裁掉。
  */
 export function buildVisualLines(text: string, wrap: number): Uint32Array {
-  const w = Math.max(1, wrap);
+  const w = Math.max(1, Math.floor(wrap));
   if (!text.length) return Uint32Array.of(0, 0);
   const starts: number[] = [0];
   let lineStart = 0;
   for (;;) {
     const nl = text.indexOf('\n', lineStart);
     const lineEnd = nl === -1 ? text.length : nl + 1;
-    for (let s = lineStart + w; s < lineEnd; s += w) starts.push(s);
+    let width = 0;
+    for (let i = lineStart; i < lineEnd; i++) {
+      const cw = charWidth(text.charCodeAt(i));
+      if (width > 0 && width + cw > w) {
+        starts.push(i);
+        width = 0;
+      }
+      width += cw;
+    }
     if (nl === -1) break;
     lineStart = lineEnd;
   }

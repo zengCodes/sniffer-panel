@@ -5,15 +5,13 @@ import { settings } from '../store/settings';
 import { db } from './db';
 import { maskRecordHeaders } from './sensitive';
 import { logger } from '../debug';
+import { nextRecordId } from './id';
+import { startJsonpCapture } from './jsonp';
 
 /** body 超过该阈值标记为"大"(列表徽标 + 详情按需读取) */
 const MAX_INLINE_BODY = 5 * 1024 * 1024;
 /** 流式响应(SSE 等)累积的文本上限 */
 const MAX_STREAM_BODY = 1 * 1024 * 1024;
-
-let seq = 0;
-/** 标签页会话前缀:同源多标签页共用一个 IndexedDB,纯数字 id 会互相覆盖 */
-const TAB_ID = Math.random().toString(36).slice(2, 10);
 
 function headersToPairs(h?: Headers): HeaderPair[] {
   const out: HeaderPair[] = [];
@@ -72,11 +70,20 @@ export function startCapture(): void {
     let myId = ''; // 本请求分配到的记录 id(response 回调时确定)
     let streamBuf = '';
     let lastStreamFlush = 0;
+    /** 流式响应自己维护解码器:库按块新建 TextDecoder,多字节字符跨块会被解坏 */
+    let streamDecoder: TextDecoder | null = null;
+    let streamFlushTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const flushStream = (): void => {
+      clearTimeout(streamFlushTimer);
+      streamFlushTimer = undefined;
+      if (myId) updateRecord(myId, { body: streamBuf, size: streamBuf.length, streamed: true });
+    };
 
     // 响应回调:统一在请求完成后触发
     request.response = (resp) => {
       try {
-        const id = `${TAB_ID}-${++seq}`;
+        const id = nextRecordId();
         myId = id;
         const contentType = resp.headers?.get('content-type') ?? '';
         // 流式响应(SSE 等):ajax-hooker 先回调 response(无 body),chunk 走 onStreamChunk
@@ -122,6 +129,8 @@ export function startCapture(): void {
           if (settings.persist) {
             db.put({ ...maskRecordHeaders(record), body: text });
           }
+        } else if (!streamDecoder) {
+          streamDecoder = new TextDecoder();
         }
         addRecord(record);
         logger.debug('capture', 'response', {
@@ -139,20 +148,32 @@ export function startCapture(): void {
 
     // 流式响应:累积 chunk 文本,节流刷新到面板
     request.onStreamChunk = (chunk) => {
-      if (!myId) return;
-      if (streamBuf.length < MAX_STREAM_BODY) {
-        streamBuf += chunk.text;
+      // 用原始字节 + 持久解码器还原跨块的多字节字符;返回修正后的文本,同时修好页面自己读到的流
+      const text = chunk.raw
+        ? (streamDecoder ??= new TextDecoder()).decode(chunk.raw, { stream: true })
+        : (chunk.text ?? '');
+      if (myId && streamBuf.length < MAX_STREAM_BODY) {
+        streamBuf += text;
+        if (streamBuf.length > MAX_STREAM_BODY) streamBuf = streamBuf.slice(0, MAX_STREAM_BODY);
         const now = performance.now();
         if (now - lastStreamFlush > 500 || streamBuf.length >= MAX_STREAM_BODY) {
           lastStreamFlush = now;
-          updateRecord(myId, { body: streamBuf, size: streamBuf.length, streamed: true });
+          flushStream();
+        } else {
+          // 流结束时可能不再有新块:短延迟兜底刷新最后一次累积
+          clearTimeout(streamFlushTimer);
+          streamFlushTimer = setTimeout(flushStream, 300);
         }
       }
+      // 始终回传自己解码的文本(含空串),避免库用它按块新建解码器的错误结果覆盖页面流
+      return text;
     };
 
     return request;
   });
 
   interceptor.inject();
+  // JSONP 走 <script> 标签,不属于 fetch/XHR,单独挂一套轻量钩子
+  startJsonpCapture();
   logger.debug('capture', 'hook-injected');
 }
