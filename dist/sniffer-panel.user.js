@@ -5825,6 +5825,8 @@
 		methodFilter: "",
 		statusFilter: "",
 		selectedId: null,
+		listScrollTop: 0,
+		listStick: true,
 		version: 0,
 		selectedVersion: 0
 	});
@@ -5909,6 +5911,8 @@
 		store.selectedId = null;
 		store.unread = 0;
 		store.version++;
+		store.listScrollTop = 0;
+		store.listStick = true;
 		bodies.clear();
 		bodyBytes = 0;
 	}
@@ -6804,11 +6808,16 @@
 			});
 			const offsetY = computed(() => start.value * ROW);
 			const totalHeight = computed(() => props.records.length * ROW);
+			function saveScroll(el) {
+				scrollTop.value = el.scrollTop;
+				store.listScrollTop = el.scrollTop;
+				store.listStick = stick;
+			}
 			function onScroll() {
 				const el = viewport.value;
 				if (!el) return;
-				scrollTop.value = el.scrollTop;
 				stick = el.scrollTop + el.clientHeight >= el.scrollHeight - STICK_THRESHOLD;
+				saveScroll(el);
 			}
 			async function onRecordsChange() {
 				await nextTick();
@@ -6817,7 +6826,7 @@
 				const max = Math.max(0, el.scrollHeight - el.clientHeight);
 				if (stick) el.scrollTop = max;
 				else if (el.scrollTop > max) el.scrollTop = max;
-				scrollTop.value = el.scrollTop;
+				saveScroll(el);
 			}
 			watch(() => props.records, onRecordsChange);
 			watch(() => [
@@ -6827,6 +6836,8 @@
 				store.contentSearch
 			], async () => {
 				stick = false;
+				store.listStick = false;
+				store.listScrollTop = 0;
 				await nextTick();
 				const el = viewport.value;
 				if (el) el.scrollTop = 0;
@@ -6840,8 +6851,10 @@
 					viewportH.value = el.clientHeight || viewportH.value;
 				});
 				ro.observe(el);
-				el.scrollTop = el.scrollHeight;
-				scrollTop.value = el.scrollTop;
+				stick = store.listStick;
+				const max = Math.max(0, el.scrollHeight - el.clientHeight);
+				el.scrollTop = stick ? max : Math.min(store.listScrollTop, max);
+				saveScroll(el);
 			});
 			onBeforeUnmount(() => {
 				ro?.disconnect();
@@ -7604,7 +7617,7 @@
 		"aria-hidden": "true",
 		class: "pointer-events-none absolute top-0 left-0 w-0 overflow-hidden opacity-0"
 	};
-	var LINE_H = 18;
+	var MIN_LINE_H = 18;
 	var OVERSCAN = 8;
 	var GUTTER = 7;
 	var HIT = "rounded-[2px] bg-sp-warn/35 text-sp-fg";
@@ -7625,6 +7638,7 @@
 			const scrollTop = ref(0);
 			const viewH = ref(400);
 			const charsPerLine = ref(160);
+			const lineH = ref(MIN_LINE_H);
 			let resizeOb = null;
 			let measureTimer;
 			function measure() {
@@ -7635,6 +7649,13 @@
 				const usable = el.clientWidth - GUTTER * charW - 24;
 				charsPerLine.value = Math.max(20, Math.floor(usable / charW) - 2);
 				viewH.value = el.clientHeight || 400;
+				const probe = document.createElement("span");
+				probe.textContent = "Mg中文";
+				probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:inherit;line-height:normal;";
+				el.appendChild(probe);
+				const measured = probe.getBoundingClientRect().height;
+				probe.remove();
+				lineH.value = Math.max(MIN_LINE_H, Math.ceil(measured || MIN_LINE_H));
 			}
 			let rafPending = false;
 			function onScroll(e) {
@@ -7659,8 +7680,8 @@
 			});
 			const lines = computed(() => buildVisualLines(props.text, charsPerLine.value));
 			const total = computed(() => lines.value.length - 1);
-			const first = computed(() => Math.max(0, Math.floor(scrollTop.value / LINE_H) - OVERSCAN));
-			const last = computed(() => Math.min(total.value, Math.ceil((scrollTop.value + viewH.value) / LINE_H) + OVERSCAN));
+			const first = computed(() => Math.max(0, Math.floor(scrollTop.value / lineH.value) - OVERSCAN));
+			const last = computed(() => Math.min(total.value, Math.ceil((scrollTop.value + viewH.value) / lineH.value) + OVERSCAN));
 			function segments(start, end) {
 				const segs = [];
 				const { hits, lens, text } = props;
@@ -7728,8 +7749,8 @@
 				if (!el) return;
 				const ln = floorIndex(lines.value, props.hits[props.active]);
 				if (ln < 0) return;
-				const top = ln * LINE_H;
-				if (top < el.scrollTop || top + LINE_H > el.scrollTop + el.clientHeight) el.scrollTo({ top: Math.max(0, top - el.clientHeight / 2) });
+				const top = ln * lineH.value;
+				if (top < el.scrollTop || top + lineH.value > el.scrollTop + el.clientHeight) el.scrollTo({ top: Math.max(0, top - el.clientHeight / 2) });
 			}, { immediate: true });
 			return (_ctx, _cache) => {
 				return openBlock(), createElementBlock("div", {
@@ -7738,14 +7759,14 @@
 					class: "sp-scroll relative min-h-0 flex-1 overflow-auto px-3 font-mono text-xs text-sp-body",
 					onScrollPassive: onScroll
 				}, [!__props.text ? (openBlock(), createElementBlock("div", _hoisted_1$6, "(空响应体)")) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [
-					createBaseVNode("div", { style: normalizeStyle({ height: `${first.value * LINE_H}px` }) }, null, 4),
+					createBaseVNode("div", { style: normalizeStyle({ height: `${first.value * lineH.value}px` }) }, null, 4),
 					(openBlock(true), createElementBlock(Fragment, null, renderList(rows.value, (r) => {
 						return openBlock(), createElementBlock("div", {
 							key: r.n,
-							class: "flex items-start",
+							class: "flex items-start overflow-hidden",
 							style: normalizeStyle({
-								height: `${LINE_H}px`,
-								lineHeight: `${LINE_H}px`
+								height: `${lineH.value}px`,
+								lineHeight: `${lineH.value}px`
 							})
 						}, [createBaseVNode("span", _hoisted_2$6, toDisplayString(r.n + 1), 1), createBaseVNode("span", _hoisted_3$5, [(openBlock(true), createElementBlock(Fragment, null, renderList(r.segs, (sg, j) => {
 							return openBlock(), createElementBlock(Fragment, { key: j }, [sg.k >= 0 ? (openBlock(), createElementBlock("mark", {
@@ -7754,7 +7775,7 @@
 							}, toDisplayString(sg.t), 3)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode(toDisplayString(sg.t), 1)], 64))], 64);
 						}), 128))])], 4);
 					}), 128)),
-					createBaseVNode("div", { style: normalizeStyle({ height: `${Math.max(0, total.value - last.value) * LINE_H}px` }) }, null, 4)
+					createBaseVNode("div", { style: normalizeStyle({ height: `${Math.max(0, total.value - last.value) * lineH.value}px` }) }, null, 4)
 				], 64)), createBaseVNode("span", _hoisted_4$5, [createBaseVNode("span", {
 					ref_key: "meter",
 					ref: meter,

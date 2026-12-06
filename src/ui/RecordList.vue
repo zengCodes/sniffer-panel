@@ -47,11 +47,21 @@ const visible = computed(() => {
 const offsetY = computed(() => start.value * ROW);
 const totalHeight = computed(() => props.records.length * ROW);
 
+/**
+ * 记录滚动状态:组件会随面板关闭被卸载,位置必须存在模块级 store 里,
+ * 否则下次打开只能重新挂载并跳到底部。
+ */
+function saveScroll(el: HTMLElement): void {
+  scrollTop.value = el.scrollTop;
+  store.listScrollTop = el.scrollTop;
+  store.listStick = stick;
+}
+
 function onScroll(): void {
   const el = viewport.value;
   if (!el) return;
-  scrollTop.value = el.scrollTop;
   stick = el.scrollTop + el.clientHeight >= el.scrollHeight - STICK_THRESHOLD;
+  saveScroll(el);
 }
 
 /** 贴底时跟随新记录;用户主动往上翻则不打扰,只做越界回夹 */
@@ -62,7 +72,7 @@ async function onRecordsChange(): Promise<void> {
   const max = Math.max(0, el.scrollHeight - el.clientHeight);
   if (stick) el.scrollTop = max;
   else if (el.scrollTop > max) el.scrollTop = max;
-  scrollTop.value = el.scrollTop;
+  saveScroll(el);
 }
 
 // 过滤结果 / 批量入库导致数组变化时重算窗口;贴底则跟随
@@ -73,6 +83,8 @@ watch(
   () => [store.filter, store.methodFilter, store.statusFilter, store.contentSearch],
   async () => {
     stick = false;
+    store.listStick = false;
+    store.listScrollTop = 0;
     await nextTick();
     const el = viewport.value;
     if (el) el.scrollTop = 0;
@@ -88,8 +100,11 @@ onMounted(() => {
     viewportH.value = el.clientHeight || viewportH.value;
   });
   ro.observe(el);
-  el.scrollTop = el.scrollHeight;
-  scrollTop.value = el.scrollTop;
+  // 恢复上次离开时的位置:之前在底部就继续跟随最新记录,否则回到原滚动处
+  stick = store.listStick;
+  const max = Math.max(0, el.scrollHeight - el.clientHeight);
+  el.scrollTop = stick ? max : Math.min(store.listScrollTop, max);
+  saveScroll(el);
 });
 
 onBeforeUnmount(() => {

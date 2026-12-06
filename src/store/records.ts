@@ -28,6 +28,10 @@ export const store = shallowReactive({
   methodFilter: '' as string,
   statusFilter: '' as string,
   selectedId: null as string | null,
+  /** 列表滚动位置记忆:面板卸载再打开时恢复,而不是每次跳到底部 */
+  listScrollTop: 0,
+  /** 离开时列表是否贴底(贴底则重开时继续跟随最新记录) */
+  listStick: true,
   /** 记录内容变化计数:流式响应等原地更新后递增,驱动依赖列表的视图重算 */
   version: 0,
   /** 当前选中记录的内容变化计数:避免列表批量刷新时详情面板跟着整块重渲染 */
@@ -139,6 +143,8 @@ export function clearAll(): void {
   store.selectedId = null;
   store.unread = 0;
   store.version++;
+  store.listScrollTop = 0;
+  store.listStick = true;
   bodies.clear();
   bodyBytes = 0;
 }

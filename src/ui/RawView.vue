@@ -18,8 +18,8 @@ const props = defineProps<{
   active: number;
 }>();
 
-/** 行高(px),与模板里的行样式保持一致 */
-const LINE_H = 18;
+/** 行高下限(px);实际行高按字体行盒测量,见 measure() */
+const MIN_LINE_H = 18;
 /** 可视区外多渲染的行数,减少快速滚动时的白屏 */
 const OVERSCAN = 8;
 /** 行号栏宽度(ch) */
@@ -30,6 +30,11 @@ const meter = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
 const viewH = ref(400);
 const charsPerLine = ref(160);
+/**
+ * 实际渲染行高。写死 18px 时,浏览器"最小字号"设置或字体回退会把 12px 字撑大,
+ * 字形溢出固定行高后与上下行叠在一起,看起来就像乱码;这里按字体真实行盒测量。
+ */
+const lineH = ref(MIN_LINE_H);
 let resizeOb: ResizeObserver | null = null;
 let measureTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,6 +48,14 @@ function measure(): void {
   const usable = el.clientWidth - GUTTER * charW - 24;
   charsPerLine.value = Math.max(20, Math.floor(usable / charW) - 2);
   viewH.value = el.clientHeight || 400;
+  // 用同样字体量一个探针的自然行高:最小字号/字体回退造成的放大都会体现在这里
+  const probe = document.createElement('span');
+  probe.textContent = 'Mg中文';
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:inherit;line-height:normal;';
+  el.appendChild(probe);
+  const measured = probe.getBoundingClientRect().height;
+  probe.remove();
+  lineH.value = Math.max(MIN_LINE_H, Math.ceil(measured || MIN_LINE_H));
 }
 
 /** 滚动回调按帧节流:同一帧内多次 scroll 事件只触发一次行窗口重算 */
@@ -72,9 +85,9 @@ onBeforeUnmount(() => {
 const lines = computed(() => buildVisualLines(props.text, charsPerLine.value));
 /** 视觉行总数(去掉末尾哨兵) */
 const total = computed(() => lines.value.length - 1);
-const first = computed(() => Math.max(0, Math.floor(scrollTop.value / LINE_H) - OVERSCAN));
+const first = computed(() => Math.max(0, Math.floor(scrollTop.value / lineH.value) - OVERSCAN));
 const last = computed(() =>
-  Math.min(total.value, Math.ceil((scrollTop.value + viewH.value) / LINE_H) + OVERSCAN),
+  Math.min(total.value, Math.ceil((scrollTop.value + viewH.value) / lineH.value) + OVERSCAN),
 );
 
 interface Seg {
@@ -148,8 +161,8 @@ watch(
     if (!el) return;
     const ln = floorIndex(lines.value, props.hits[props.active]);
     if (ln < 0) return;
-    const top = ln * LINE_H;
-    if (top < el.scrollTop || top + LINE_H > el.scrollTop + el.clientHeight) {
+    const top = ln * lineH.value;
+    if (top < el.scrollTop || top + lineH.value > el.scrollTop + el.clientHeight) {
       el.scrollTo({ top: Math.max(0, top - el.clientHeight / 2) });
     }
   },
@@ -168,17 +181,17 @@ const HIT_ACTIVE = 'rounded-[2px] bg-sp-accent-solid text-sp-on-accent';
   >
     <div v-if="!text" class="py-8 text-center text-sp-faint">(空响应体)</div>
     <template v-else>
-      <div :style="{ height: `${first * LINE_H}px` }" />
+      <div :style="{ height: `${first * lineH}px` }" />
       <div
         v-for="r in rows"
         :key="r.n"
-        class="flex items-start"
-        :style="{ height: `${LINE_H}px`, lineHeight: `${LINE_H}px` }"
+        class="flex items-start overflow-hidden"
+        :style="{ height: `${lineH}px`, lineHeight: `${lineH}px` }"
       >
         <span class="w-[7ch] shrink-0 pr-2 text-right text-sp-ghost select-none">{{ r.n + 1 }}</span>
         <span class="min-w-0 overflow-hidden whitespace-pre" style="tab-size: 2"><template v-for="(sg, j) in r.segs" :key="j"><mark v-if="sg.k >= 0" :class="sg.k === active ? HIT_ACTIVE : HIT">{{ sg.t }}</mark><template v-else>{{ sg.t }}</template></template></span>
       </div>
-      <div :style="{ height: `${Math.max(0, total - last) * LINE_H}px` }" />
+      <div :style="{ height: `${Math.max(0, total - last) * lineH}px` }" />
     </template>
     <!-- 字宽探针:100 个等宽字符;外层 w-0 + overflow-hidden 防止它撑出横向滚动区 -->
     <span aria-hidden="true" class="pointer-events-none absolute top-0 left-0 w-0 overflow-hidden opacity-0"><span ref="meter" class="whitespace-nowrap">{{ 'x'.repeat(100) }}</span></span>
