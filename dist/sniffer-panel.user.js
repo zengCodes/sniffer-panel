@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ⚡接口抓包面板｜网络请求监控·JSON查看器
 // @namespace    sniffer-panel
-// @version      0.1.10
+// @version      0.1.11
 // @author       sniffer-panel
 // @description  🔎 大 JSON 也能秒搜:30MB+ 响应体 Ctrl+F 直接搜,支持正则 / 仅键 / 仅值,结果带 JSONPath 逐个跳转 ｜ 🌳 JSON 树逐层展开、双击复制 ｜ 🔍 fetch / XHR / SSE 全量捕获 ｜ 📦 一键导出 JSON ｜ 🛡️ 纯本地不上传 ｜ ⚡ 右下角一键打开,不用开 DevTools,任意网站装上即用。
 // @license      MIT
@@ -5821,6 +5821,7 @@
 		open: false,
 		unread: 0,
 		filter: "",
+		contentSearch: false,
 		methodFilter: "",
 		statusFilter: "",
 		selectedId: null,
@@ -6294,6 +6295,261 @@
 			}
 		}
 	}
+	var MAX_HITS = 1e3;
+	var ScanAbortedError = class extends Error {
+		constructor() {
+			super("scan aborted");
+			this.name = "AbortError";
+		}
+	};
+	function isWordChar(c) {
+		return c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c >= "0" && c <= "9" || c === "_" || c === "$";
+	}
+	function isWordBoundary(hay, i, len) {
+		const before = i > 0 ? hay[i - 1] : "";
+		const after = i + len < hay.length ? hay[i + len] : "";
+		return !isWordChar(before) && !isWordChar(after);
+	}
+	function scanWindow(hay, needle, re, from, to, word, maxHits, accept, offsets, lens) {
+		if (re) {
+			re.lastIndex = from;
+			let m;
+			while ((m = re.exec(hay)) !== null) {
+				if (m.index >= to) break;
+				const len = m[0].length;
+				if (!word || isWordBoundary(hay, m.index, len)) {
+					if (!accept || accept(m.index, len)) {
+						offsets.push(m.index);
+						lens.push(len);
+						if (offsets.length >= maxHits) break;
+					}
+				}
+				if (len === 0) re.lastIndex++;
+			}
+			return to;
+		}
+		let i = hay.indexOf(needle, from);
+		while (i !== -1 && i < to) {
+			const len = needle.length;
+			if (!word || isWordBoundary(hay, i, len)) {
+				if (!accept || accept(i, len)) {
+					offsets.push(i);
+					lens.push(len);
+					if (offsets.length >= maxHits) break;
+				}
+			}
+			i = hay.indexOf(needle, i + len);
+		}
+		return i > to ? i : to;
+	}
+	function yieldToMain() {
+		const sched = globalThis.scheduler;
+		if (sched?.yield) return sched.yield();
+		return new Promise((r) => setTimeout(r, 0));
+	}
+	async function scanText(text, query, o = {}) {
+		const offsets = [];
+		const lens = [];
+		if (!text || !query) return {
+			offsets,
+			lens
+		};
+		let re = null;
+		if (o.regex) try {
+			re = new RegExp(query, o.ignoreCase ? "gi" : "g");
+		} catch (e) {
+			throw new Error(`正则无效:${e instanceof Error ? e.message : String(e)}`);
+		}
+		const lower = !!o.ignoreCase && !o.regex;
+		const hay = lower ? text.toLowerCase() : text;
+		const needle = lower ? query.toLowerCase() : query;
+		const maxHits = o.maxHits ?? 1e3;
+		const chunk = o.chunk ?? 1e6;
+		let pos = 0;
+		while (pos < text.length) {
+			if (o.signal?.aborted) throw new ScanAbortedError();
+			const to = Math.min(pos + chunk, text.length);
+			pos = scanWindow(hay, needle, re, pos, to, !!o.word, maxHits, o.accept, offsets, lens);
+			o.onProgress?.(Math.min(pos, text.length), text.length);
+			if (offsets.length >= maxHits) break;
+			await yieldToMain();
+		}
+		return {
+			offsets,
+			lens
+		};
+	}
+	function buildVisualLines(text, wrap) {
+		const w = Math.max(1, wrap);
+		if (!text.length) return Uint32Array.of(0, 0);
+		const starts = [0];
+		let lineStart = 0;
+		for (;;) {
+			const nl = text.indexOf("\n", lineStart);
+			const lineEnd = nl === -1 ? text.length : nl + 1;
+			for (let s = lineStart + w; s < lineEnd; s += w) starts.push(s);
+			if (nl === -1) break;
+			lineStart = lineEnd;
+		}
+		starts.push(text.length);
+		return Uint32Array.from(starts);
+	}
+	function lowerBound(arr, x) {
+		let lo = 0;
+		let hi = arr.length;
+		while (lo < hi) {
+			const mid = lo + hi >>> 1;
+			if (arr[mid] < x) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo;
+	}
+	function floorIndex(arr, x) {
+		const i = lowerBound(arr, x);
+		return arr[i] === x ? i : i - 1;
+	}
+	var MAX_HITS_PER_RECORD = 1e3;
+	var MAX_SCAN_CHARS = 67108864;
+	var DEBOUNCE_MS = 250;
+	var YIELD_EVERY = 8;
+	function countHits(text, needle, limit) {
+		if (!text || limit <= 0) return 0;
+		const hay = text.toLowerCase();
+		let n = 0;
+		let i = hay.indexOf(needle);
+		while (i !== -1) {
+			if (++n >= limit) break;
+			i = hay.indexOf(needle, i + needle.length);
+		}
+		return n;
+	}
+	function headerText(r) {
+		let out = "";
+		for (const h of r.reqHeaders) out += `${h.name}: ${h.value}\n`;
+		for (const h of r.resHeaders) out += `${h.name}: ${h.value}\n`;
+		return out;
+	}
+	function useGlobalSearch() {
+		const state = reactive({
+			scanning: false,
+			scanned: 0,
+			total: 0,
+			matched: 0,
+			totalHits: 0,
+			truncated: false,
+			elapsedMs: 0
+		});
+		const hits = shallowRef(new Map());
+		const active = computed(() => store.contentSearch && !!store.filter.trim());
+		let gen = 0;
+		let timer;
+		let dirty = false;
+		function reset() {
+			state.scanning = false;
+			state.scanned = 0;
+			state.total = 0;
+			state.matched = 0;
+			state.totalHits = 0;
+			state.truncated = false;
+			state.elapsedMs = 0;
+			hits.value = new Map();
+		}
+		function schedule() {
+			clearTimeout(timer);
+			timer = setTimeout(() => void scan(), DEBOUNCE_MS);
+		}
+		async function scan() {
+			const myGen = ++gen;
+			clearTimeout(timer);
+			const q = store.filter.trim().toLowerCase();
+			if (!q || !store.contentSearch) {
+				reset();
+				return;
+			}
+			const records = store.records.slice();
+			state.scanning = true;
+			state.scanned = 0;
+			state.total = records.length;
+			state.matched = 0;
+			state.totalHits = 0;
+			state.truncated = false;
+			state.elapsedMs = 0;
+			hits.value = new Map();
+			const t0 = performance.now();
+			const next = new Map();
+			let scannedChars = 0;
+			let budgetExhausted = false;
+			for (let i = 0; i < records.length; i++) {
+				if (myGen !== gen) return;
+				const r = records[i];
+				let count = 0;
+				const add = (text) => {
+					if (count >= MAX_HITS_PER_RECORD) return;
+					count += countHits(text, q, MAX_HITS_PER_RECORD - count);
+				};
+				add(r.url);
+				add(r.method);
+				add(String(r.status));
+				add(headerText(r));
+				const addBody = (text) => {
+					if (!text || budgetExhausted || count >= MAX_HITS_PER_RECORD) return;
+					if (scannedChars + text.length > MAX_SCAN_CHARS) {
+						budgetExhausted = true;
+						state.truncated = true;
+						return;
+					}
+					scannedChars += text.length;
+					add(text);
+				};
+				addBody(r.reqBody);
+				let body = getBody(r.id) ?? r.body;
+				if (!body && !budgetExhausted && settings.persist) {
+					const full = await db.get(r.id);
+					if (myGen !== gen) return;
+					body = full?.body ?? "";
+				}
+				addBody(body);
+				if (count) {
+					next.set(r.id, Math.min(count, MAX_HITS_PER_RECORD));
+					state.totalHits += Math.min(count, MAX_HITS_PER_RECORD);
+				}
+				state.scanned = i + 1;
+				if ((i + 1) % YIELD_EVERY === 0) await yieldToMain();
+			}
+			if (myGen !== gen) return;
+			hits.value = next;
+			state.matched = next.size;
+			state.scanning = false;
+			state.elapsedMs = Math.round(performance.now() - t0);
+			if (dirty) {
+				dirty = false;
+				schedule();
+			}
+		}
+		watch(() => [store.contentSearch, store.filter], () => {
+			dirty = false;
+			if (!active.value) {
+				++gen;
+				clearTimeout(timer);
+				reset();
+				return;
+			}
+			schedule();
+		});
+		watch(() => store.records.length, () => {
+			if (!active.value) return;
+			if (state.scanning) dirty = true;
+			else schedule();
+		});
+		onBeforeUnmount(() => {
+			++gen;
+			clearTimeout(timer);
+		});
+		return {
+			state,
+			hits
+		};
+	}
 	var logo_64_default = "data:image/png;base64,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";
 	var _hoisted_1$8 = { class: "flex h-full min-h-0 flex-col" };
 	var _hoisted_2$8 = ["onClick"];
@@ -6306,7 +6562,11 @@
 		key: 1,
 		class: "rounded bg-sp-warn/15 px-1.5 py-0.5 text-[10px] text-sp-warn"
 	};
-	var _hoisted_6$6 = { class: "ml-auto font-mono text-[10px] text-sp-faint" };
+	var _hoisted_6$6 = {
+		key: 2,
+		class: "ml-auto shrink-0 whitespace-nowrap rounded bg-sp-accent/15 px-1.5 py-0.5 font-mono text-[10px] text-sp-accent-fg",
+		title: "全文搜索命中处数"
+	};
 	var _hoisted_7$6 = ["title"];
 	var _hoisted_8$4 = { class: "mt-0.5 font-mono text-[10px] text-sp-ghost" };
 	var _hoisted_9$3 = {
@@ -6322,10 +6582,17 @@
 		__name: "RecordList",
 		props: {
 			records: {},
-			total: {}
+			total: {},
+			hits: {}
 		},
-		setup(__props) {
+		emits: ["select"],
+		setup(__props, { emit: __emit }) {
 			const props = __props;
+			const emit = __emit;
+			function hitLabel(id) {
+				const n = props.hits?.get(id);
+				return n == null ? "" : n >= 1e3 ? "999+" : String(n);
+			}
 			const viewport = ref(null);
 			const scrollTop = ref(0);
 			const viewportH = ref(600);
@@ -6359,7 +6626,8 @@
 			watch(() => [
 				store.filter,
 				store.methodFilter,
-				store.statusFilter
+				store.statusFilter,
+				store.contentSearch
 			], async () => {
 				stick = false;
 				await nextTick();
@@ -6399,14 +6667,15 @@
 						key: r.id,
 						style: normalizeStyle({ height: `${ROW}px` }),
 						class: normalizeClass(["cursor-pointer overflow-hidden border-l-2 px-3 py-2 transition-colors", r.id === unref(store).selectedId ? "sp-on-soft border-sp-accent bg-sp-accent-soft" : "border-transparent hover:bg-sp-hover"]),
-						onClick: ($event) => unref(selectRecord)(r.id)
+						onClick: ($event) => emit("select", r.id)
 					}, [
 						createBaseVNode("div", _hoisted_3$7, [
 							createBaseVNode("span", { class: normalizeClass(["rounded px-1.5 py-0.5 font-mono text-[10px] font-bold", unref(methodClass)(r.method)]) }, toDisplayString(r.method), 3),
 							createBaseVNode("span", { class: normalizeClass(["rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold", unref(statusClass)(r.status)]) }, toDisplayString(r.status || "ERR"), 3),
 							r.streamed ? (openBlock(), createElementBlock("span", _hoisted_4$7, "流")) : createCommentVNode("", true),
 							r.oversized ? (openBlock(), createElementBlock("span", _hoisted_5$6, "大")) : createCommentVNode("", true),
-							createBaseVNode("span", _hoisted_6$6, toDisplayString(unref(fmtBytes)(r.size)), 1)
+							hitLabel(r.id) ? (openBlock(), createElementBlock("span", _hoisted_6$6, toDisplayString(hitLabel(r.id)) + " 处", 1)) : createCommentVNode("", true),
+							createBaseVNode("span", { class: normalizeClass(["font-mono text-[10px] text-sp-faint", hitLabel(r.id) ? "ml-1" : "ml-auto"]) }, toDisplayString(unref(fmtBytes)(r.size)), 3)
 						]),
 						createBaseVNode("div", {
 							class: normalizeClass(["mt-1 truncate font-mono text-xs", r.id === unref(store).selectedId ? "text-sp-fg" : "text-sp-body"]),
@@ -6424,8 +6693,8 @@
 						"stroke-linecap": "round",
 						"stroke-linejoin": "round"
 					}, [createBaseVNode("polygon", { points: "13 2 3 14 12 14 11 22 21 10 12 10 13 2" })], -1)),
-					createBaseVNode("p", _hoisted_10$3, toDisplayString(__props.total ? "无匹配记录" : "暂无捕获记录"), 1),
-					createBaseVNode("p", _hoisted_11$3, toDisplayString(__props.total ? "试试放宽关键词,或把方法 / 状态筛选切回“全部”" : "页面发出的 fetch / XHR 请求会自动出现在这里"), 1)
+					createBaseVNode("p", _hoisted_10$3, toDisplayString(__props.total ? unref(store).contentSearch ? "无内容命中" : "无匹配记录" : "暂无捕获记录"), 1),
+					createBaseVNode("p", _hoisted_11$3, toDisplayString(__props.total ? unref(store).contentSearch ? "试试更短的关键词,或切回「全文」旁的模式只过滤 URL" : "试试放宽关键词,或把方法 / 状态筛选切回“全部”" : "页面发出的 fetch / XHR 请求会自动出现在这里"), 1)
 				]))], 544)]);
 			};
 		}
@@ -6596,119 +6865,6 @@
 			};
 		}
 	});
-	var MAX_HITS = 1e3;
-	var ScanAbortedError = class extends Error {
-		constructor() {
-			super("scan aborted");
-			this.name = "AbortError";
-		}
-	};
-	function isWordChar(c) {
-		return c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c >= "0" && c <= "9" || c === "_" || c === "$";
-	}
-	function isWordBoundary(hay, i, len) {
-		const before = i > 0 ? hay[i - 1] : "";
-		const after = i + len < hay.length ? hay[i + len] : "";
-		return !isWordChar(before) && !isWordChar(after);
-	}
-	function scanWindow(hay, needle, re, from, to, word, maxHits, accept, offsets, lens) {
-		if (re) {
-			re.lastIndex = from;
-			let m;
-			while ((m = re.exec(hay)) !== null) {
-				if (m.index >= to) break;
-				const len = m[0].length;
-				if (!word || isWordBoundary(hay, m.index, len)) {
-					if (!accept || accept(m.index, len)) {
-						offsets.push(m.index);
-						lens.push(len);
-						if (offsets.length >= maxHits) break;
-					}
-				}
-				if (len === 0) re.lastIndex++;
-			}
-			return to;
-		}
-		let i = hay.indexOf(needle, from);
-		while (i !== -1 && i < to) {
-			const len = needle.length;
-			if (!word || isWordBoundary(hay, i, len)) {
-				if (!accept || accept(i, len)) {
-					offsets.push(i);
-					lens.push(len);
-					if (offsets.length >= maxHits) break;
-				}
-			}
-			i = hay.indexOf(needle, i + len);
-		}
-		return i > to ? i : to;
-	}
-	function yieldToMain() {
-		const sched = globalThis.scheduler;
-		if (sched?.yield) return sched.yield();
-		return new Promise((r) => setTimeout(r, 0));
-	}
-	async function scanText(text, query, o = {}) {
-		const offsets = [];
-		const lens = [];
-		if (!text || !query) return {
-			offsets,
-			lens
-		};
-		let re = null;
-		if (o.regex) try {
-			re = new RegExp(query, o.ignoreCase ? "gi" : "g");
-		} catch (e) {
-			throw new Error(`正则无效:${e instanceof Error ? e.message : String(e)}`);
-		}
-		const lower = !!o.ignoreCase && !o.regex;
-		const hay = lower ? text.toLowerCase() : text;
-		const needle = lower ? query.toLowerCase() : query;
-		const maxHits = o.maxHits ?? 1e3;
-		const chunk = o.chunk ?? 1e6;
-		let pos = 0;
-		while (pos < text.length) {
-			if (o.signal?.aborted) throw new ScanAbortedError();
-			const to = Math.min(pos + chunk, text.length);
-			pos = scanWindow(hay, needle, re, pos, to, !!o.word, maxHits, o.accept, offsets, lens);
-			o.onProgress?.(Math.min(pos, text.length), text.length);
-			if (offsets.length >= maxHits) break;
-			await yieldToMain();
-		}
-		return {
-			offsets,
-			lens
-		};
-	}
-	function buildVisualLines(text, wrap) {
-		const w = Math.max(1, wrap);
-		if (!text.length) return Uint32Array.of(0, 0);
-		const starts = [0];
-		let lineStart = 0;
-		for (;;) {
-			const nl = text.indexOf("\n", lineStart);
-			const lineEnd = nl === -1 ? text.length : nl + 1;
-			for (let s = lineStart + w; s < lineEnd; s += w) starts.push(s);
-			if (nl === -1) break;
-			lineStart = lineEnd;
-		}
-		starts.push(text.length);
-		return Uint32Array.from(starts);
-	}
-	function lowerBound(arr, x) {
-		let lo = 0;
-		let hi = arr.length;
-		while (lo < hi) {
-			const mid = lo + hi >>> 1;
-			if (arr[mid] < x) lo = mid + 1;
-			else hi = mid;
-		}
-		return lo;
-	}
-	function floorIndex(arr, x) {
-		const i = lowerBound(arr, x);
-		return arr[i] === x ? i : i - 1;
-	}
 	var jsContent = "(function() {\n	var ScanAbortedError = class extends Error {\n		constructor() {\n			super(\"scan aborted\");\n			this.name = \"AbortError\";\n		}\n	};\n	function isWordChar(c) {\n		return c >= \"a\" && c <= \"z\" || c >= \"A\" && c <= \"Z\" || c >= \"0\" && c <= \"9\" || c === \"_\" || c === \"$\";\n	}\n	function isWordBoundary(hay, i, len) {\n		const before = i > 0 ? hay[i - 1] : \"\";\n		const after = i + len < hay.length ? hay[i + len] : \"\";\n		return !isWordChar(before) && !isWordChar(after);\n	}\n	/**\n	* 纯扫描核心:收集 [from, to) 窗口内的命中,返回下一片的起始位置。\n	* 不碰 DOM、不依赖闭包,主线程分片与 Worker 共用这一份逻辑。\n	*/\n	function scanWindow(hay, needle, re, from, to, word, maxHits, accept, offsets, lens) {\n		if (re) {\n			re.lastIndex = from;\n			let m;\n			while ((m = re.exec(hay)) !== null) {\n				if (m.index >= to) break;\n				const len = m[0].length;\n				if (!word || isWordBoundary(hay, m.index, len)) {\n					if (!accept || accept(m.index, len)) {\n						offsets.push(m.index);\n						lens.push(len);\n						if (offsets.length >= maxHits) break;\n					}\n				}\n				if (len === 0) re.lastIndex++;\n			}\n			return to;\n		}\n		let i = hay.indexOf(needle, from);\n		while (i !== -1 && i < to) {\n			const len = needle.length;\n			if (!word || isWordBoundary(hay, i, len)) {\n				if (!accept || accept(i, len)) {\n					offsets.push(i);\n					lens.push(len);\n					if (offsets.length >= maxHits) break;\n				}\n			}\n			i = hay.indexOf(needle, i + len);\n		}\n		return i > to ? i : to;\n	}\n	function yieldToMain() {\n		const sched = globalThis.scheduler;\n		if (sched?.yield) return sched.yield();\n		return new Promise((r) => setTimeout(r, 0));\n	}\n	/** 分片扫描:边扫边回报进度,可被 signal 中断;主线程与 Worker 都调用它 */\n	async function scanText(text, query, o = {}) {\n		const offsets = [];\n		const lens = [];\n		if (!text || !query) return {\n			offsets,\n			lens\n		};\n		let re = null;\n		if (o.regex) try {\n			re = new RegExp(query, o.ignoreCase ? \"gi\" : \"g\");\n		} catch (e) {\n			throw new Error(`正则无效:${e instanceof Error ? e.message : String(e)}`);\n		}\n		const lower = !!o.ignoreCase && !o.regex;\n		const hay = lower ? text.toLowerCase() : text;\n		const needle = lower ? query.toLowerCase() : query;\n		const maxHits = o.maxHits ?? 1e3;\n		const chunk = o.chunk ?? 1e6;\n		let pos = 0;\n		while (pos < text.length) {\n			if (o.signal?.aborted) throw new ScanAbortedError();\n			const to = Math.min(pos + chunk, text.length);\n			pos = scanWindow(hay, needle, re, pos, to, !!o.word, maxHits, o.accept, offsets, lens);\n			o.onProgress?.(Math.min(pos, text.length), text.length);\n			if (offsets.length >= maxHits) break;\n			await yieldToMain();\n		}\n		return {\n			offsets,\n			lens\n		};\n	}\n	// src/ui/jsonIndex.ts\n	/** keys 数组里\"无键\"(数组元素 / 根)的哨兵 */\n	const NO_KEY = 0xffffffff;\n	var JsonIndexError = class extends Error {\n		/** 出错位置的字符偏移 */\n		offset;\n		constructor(message, offset) {\n			super(`${message}(偏移 ${offset})`);\n			this.offset = offset;\n		}\n	};\n	const isWs = (c) => c === 32 || c === 9 || c === 10 || c === 13;\n	const isDigit = (c) => c >= 48 && c <= 57;\n	/** 从开引号扫到闭引号之后,处理反斜杠转义 */\n	function scanString(text, i, n) {\n		let j = i + 1;\n		while (j < n) {\n			const c = text.charCodeAt(j);\n			if (c === 92) j += 2;\n			else if (c === 34) return j + 1;\n			else j++;\n		}\n		throw new JsonIndexError(\"字符串未闭合\", i);\n	}\n	function scanNumber(text, i, n) {\n		let j = i;\n		if (text.charCodeAt(j) === 45) j++;\n		let digits = 0;\n		while (j < n && isDigit(text.charCodeAt(j))) {\n			j++;\n			digits++;\n		}\n		if (!digits) throw new JsonIndexError(\"数字格式错误\", i);\n		if (j < n && text.charCodeAt(j) === 46) {\n			j++;\n			while (j < n && isDigit(text.charCodeAt(j))) j++;\n		}\n		if (j < n && (text.charCodeAt(j) === 101 || text.charCodeAt(j) === 69)) {\n			j++;\n			if (j < n && (text.charCodeAt(j) === 43 || text.charCodeAt(j) === 45)) j++;\n			let e = 0;\n			while (j < n && isDigit(text.charCodeAt(j))) {\n				j++;\n				e++;\n			}\n			if (!e) throw new JsonIndexError(\"数字格式错误\", i);\n		}\n		return j;\n	}\n	/** 顺序扫描构建索引;每处理 chunk 字符让出一次主线程,可中断 */\n	async function buildJsonIndex(text, o = {}) {\n		const n = text.length;\n		const starts = [];\n		const ends = [];\n		const parents = [];\n		const keys = [];\n		const ords = [];\n		const kinds = [];\n		const firstChild = [];\n		const nextSibling = [];\n		const keyStarts = [];\n		const keyEnds = [];\n		const stack = [];\n		const chunk = o.chunk ?? 1e6;\n		let nextYield = chunk;\n		function push(start, end, parent, key, ord, kind) {\n			const id = starts.length;\n			starts.push(start);\n			ends.push(end);\n			parents.push(parent ? parent.node : -1);\n			keys.push(key);\n			ords.push(ord);\n			kinds.push(kind);\n			firstChild.push(-1);\n			nextSibling.push(-1);\n			if (parent) {\n				if (parent.lastChild === -1) firstChild[parent.node] = id;\n				else nextSibling[parent.lastChild] = id;\n				parent.lastChild = id;\n			}\n			return id;\n		}\n		/** 解析一个值,返回值结束后的偏移 */\n		function parseValue(i, parent, key, ord) {\n			const c = text.charCodeAt(i);\n			if (c === 123 || c === 91) {\n				const node = push(i, i + 1, parent, key, ord, c === 123 ? 0 : 1);\n				stack.push({\n					node,\n					isObject: c === 123,\n					pendingValue: false,\n					pendingKey: NO_KEY,\n					childCount: 0,\n					lastChild: -1,\n					allowComma: false\n				});\n				return i + 1;\n			}\n			let end;\n			let kind;\n			if (c === 34) {\n				end = scanString(text, i, n);\n				kind = 2;\n			} else if (c === 45 || isDigit(c)) {\n				end = scanNumber(text, i, n);\n				kind = 3;\n			} else if (text.startsWith(\"true\", i) || text.startsWith(\"null\", i)) {\n				end = i + 4;\n				kind = 4;\n			} else if (text.startsWith(\"false\", i)) {\n				end = i + 5;\n				kind = 4;\n			} else throw new JsonIndexError(\"非法字符\", i);\n			push(i, end, parent, key, ord, kind);\n			return end;\n		}\n		let i = 0;\n		while (i < n) {\n			if (i >= nextYield) {\n				if (o.signal?.aborted) throw new ScanAbortedError();\n				o.onProgress?.(i, n);\n				await yieldToMain();\n				nextYield = i + chunk;\n			}\n			while (i < n && isWs(text.charCodeAt(i))) i++;\n			if (i >= n) break;\n			const top = stack[stack.length - 1];\n			if (!top) {\n				i = parseValue(i, null, NO_KEY, 0);\n				if (stack.length) continue;\n				while (i < n && isWs(text.charCodeAt(i))) i++;\n				if (i < n) throw new JsonIndexError(\"根值之后有多余内容\", i);\n				break;\n			}\n			const c = text.charCodeAt(i);\n			if (c === (top.isObject ? 125 : 93)) {\n				if (top.isObject && top.pendingValue) throw new JsonIndexError(\"对象成员缺少值\", i);\n				if (top.childCount > 0 && !top.allowComma) throw new JsonIndexError(\"末尾多余逗号\", i);\n				ends[top.node] = i + 1;\n				stack.pop();\n				i++;\n				continue;\n			}\n			if (c === 44) {\n				if (!top.allowComma) throw new JsonIndexError(\"逗号位置错误\", i);\n				i++;\n				top.allowComma = false;\n				continue;\n			}\n			if (top.isObject) {\n				if (top.pendingValue) {\n					i = parseValue(i, top, top.pendingKey, top.childCount);\n					top.childCount++;\n					top.pendingValue = false;\n					top.allowComma = true;\n				} else {\n					if (c !== 34) throw new JsonIndexError(\"对象键必须是字符串\", i);\n					const keyStart = i;\n					let j = scanString(text, i, n);\n					while (j < n && isWs(text.charCodeAt(j))) j++;\n					if (text.charCodeAt(j) !== 58) throw new JsonIndexError(\"对象键之后缺少冒号\", j);\n					top.pendingKey = keyStart;\n					top.pendingValue = true;\n					keyStarts.push(keyStart);\n					keyEnds.push(j);\n					i = j + 1;\n				}\n			} else {\n				i = parseValue(i, top, NO_KEY, top.childCount);\n				top.childCount++;\n				top.allowComma = true;\n			}\n		}\n		if (stack.length) throw new JsonIndexError(\"容器未闭合\", starts[stack[stack.length - 1].node]);\n		if (!starts.length) throw new JsonIndexError(\"内容为空\", 0);\n		o.onProgress?.(n, n);\n		return {\n			count: starts.length,\n			starts: Uint32Array.from(starts),\n			ends: Uint32Array.from(ends),\n			parents: Int32Array.from(parents),\n			keys: Uint32Array.from(keys),\n			ords: Uint32Array.from(ords),\n			kinds: Uint8Array.from(kinds),\n			firstChild: Int32Array.from(firstChild),\n			nextSibling: Int32Array.from(nextSibling),\n			keyStarts: Uint32Array.from(keyStarts),\n			keyEnds: Uint32Array.from(keyEnds)\n		};\n	}\n	// src/ui/search.worker.ts\n	const post = (msg, transfer = []) => {\n		self.postMessage(msg, transfer);\n	};\n	const jobs = /* @__PURE__ */ new Map();\n	let seq = 0;\n	self.addEventListener(\"message\", (e) => {\n		const req = e.data;\n		if (req.type === \"abort\") {\n			jobs.get(req.id)?.abort();\n			jobs.delete(req.id);\n			return;\n		}\n		const id = req.id ?? ++seq;\n		const ctl = new AbortController();\n		jobs.set(id, ctl);\n		const progress = (d, t) => post({\n			id,\n			type: \"progress\",\n			p: t ? d / t : 1\n		});\n		(async () => {\n			try {\n				if (req.type === \"scan\") {\n					const r = await scanText(req.text ?? \"\", req.query ?? \"\", {\n						ignoreCase: req.ignoreCase,\n						regex: req.regex,\n						word: req.word,\n						maxHits: req.maxHits,\n						signal: ctl.signal,\n						onProgress: progress\n					});\n					post({\n						id,\n						type: \"done\",\n						offsets: r.offsets,\n						lens: r.lens\n					});\n				} else {\n					const idx = await buildJsonIndex(req.text ?? \"\", {\n						signal: ctl.signal,\n						onProgress: progress\n					});\n					const buffers = Object.values(idx).filter((v) => ArrayBuffer.isView(v)).map((v) => v.buffer);\n					post({\n						id,\n						type: \"done\",\n						idx\n					}, buffers);\n				}\n			} catch (err) {\n				post({\n					id,\n					type: \"error\",\n					aborted: err instanceof ScanAbortedError,\n					error: err instanceof Error ? err.message : String(err)\n				});\n			} finally {\n				jobs.delete(id);\n			}\n		})();\n	});\n})();\n";
 	var blob = typeof self !== "undefined" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", jsContent], { type: "text/javascript;charset=utf-8" });
 	function WorkerWrapper(options) {
@@ -7075,7 +7231,9 @@
 		}
 	}
 	var searchDemand = ref(0);
-	function requestBodySearch() {
+	var pendingQuery = null;
+	function requestBodySearch(query) {
+		if (query != null) pendingQuery = query;
 		searchDemand.value++;
 	}
 	function useBodySearch(body, resetKey, scopeFilter, available) {
@@ -7204,7 +7362,20 @@
 			s.elapsedMs = 0;
 			if (s.open && s.query) schedule();
 		});
+		watch(body, () => {
+			if (s.open && s.query) schedule();
+		});
 		watch(searchDemand, () => {
+			const q = pendingQuery;
+			pendingQuery = null;
+			if (q != null) {
+				const changed = s.query !== q;
+				s.query = q;
+				s.ignoreCase = true;
+				s.open = true;
+				if (!changed) schedule();
+				return;
+			}
 			if (available.value) s.open = true;
 		});
 		onBeforeUnmount(() => {
@@ -7810,15 +7981,15 @@
 		key: 2,
 		class: "sp-scroll relative min-h-0 flex-1 overflow-auto p-4"
 	};
-	var _hoisted_16 = {
+	var _hoisted_16$1 = {
 		key: 0,
 		class: "py-8 text-center text-xs text-sp-faint"
 	};
-	var _hoisted_17 = {
+	var _hoisted_17$1 = {
 		key: 1,
 		class: "min-w-0"
 	};
-	var _hoisted_18 = {
+	var _hoisted_18$1 = {
 		key: 0,
 		class: "mb-3 rounded-lg bg-sp-info/10 px-3 py-2 font-mono text-[11px] text-sp-info ring-1 ring-sp-info/30"
 	};
@@ -8198,7 +8369,7 @@
 						"lens",
 						"active"
 					])) : createCommentVNode("", true),
-					tab.value === "JSON" ? (openBlock(), createElementBlock("div", _hoisted_15$1, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_16, "正在从 IndexedDB 读取完整响应体…")) : treeCtx.value ? (openBlock(), createElementBlock("div", _hoisted_17, [fullBody.value.length > PARSE_LIMIT ? (openBlock(), createElementBlock("div", _hoisted_18, " 超大响应体索引树:" + toDisplayString(sizeLabel.value) + " · " + toDisplayString(treeCtx.value.idx.count) + " 节点 · 构建 " + toDisplayString(buildMs.value) + "ms(只记偏移不解析对象,单层最多 300 项分批渲染) ", 1)) : createCommentVNode("", true), createVNode(JsonIndexTree_default, {
+					tab.value === "JSON" ? (openBlock(), createElementBlock("div", _hoisted_15$1, [loadingBody.value ? (openBlock(), createElementBlock("div", _hoisted_16$1, "正在从 IndexedDB 读取完整响应体…")) : treeCtx.value ? (openBlock(), createElementBlock("div", _hoisted_17$1, [fullBody.value.length > PARSE_LIMIT ? (openBlock(), createElementBlock("div", _hoisted_18$1, " 超大响应体索引树:" + toDisplayString(sizeLabel.value) + " · " + toDisplayString(treeCtx.value.idx.count) + " 节点 · 构建 " + toDisplayString(buildMs.value) + "ms(只记偏移不解析对象,单层最多 300 项分批渲染) ", 1)) : createCommentVNode("", true), createVNode(JsonIndexTree_default, {
 						ref_key: "treeRef",
 						ref: treeRef,
 						ctx: treeCtx.value,
@@ -8406,19 +8577,22 @@
 	var _hoisted_3 = ["src"];
 	var _hoisted_4 = { class: "text-xs font-normal text-sp-faint" };
 	var _hoisted_5 = { class: "ml-2 flex h-8 min-w-0 max-w-md flex-1 items-center gap-2 rounded-md bg-sp-input/80 pr-3 pl-2.5 ring-1 ring-sp-border transition-colors focus-within:ring-sp-accent/60" };
-	var _hoisted_6 = ["value"];
+	var _hoisted_6 = ["placeholder"];
 	var _hoisted_7 = ["title"];
 	var _hoisted_8 = ["title"];
-	var _hoisted_9 = { class: "ml-auto flex shrink-0 items-center gap-1" };
-	var _hoisted_10 = ["disabled"];
-	var _hoisted_11 = ["disabled"];
-	var _hoisted_12 = ["title"];
-	var _hoisted_13 = {
+	var _hoisted_9 = ["value"];
+	var _hoisted_10 = ["title"];
+	var _hoisted_11 = ["title"];
+	var _hoisted_12 = { class: "ml-auto flex shrink-0 items-center gap-1" };
+	var _hoisted_13 = ["disabled"];
+	var _hoisted_14 = ["disabled"];
+	var _hoisted_15 = ["title"];
+	var _hoisted_16 = {
 		key: 0,
 		class: "flex h-8 shrink-0 items-center gap-2 border-b border-sp-warn/20 bg-sp-warn/10 px-4 text-[11px] text-sp-warn"
 	};
-	var _hoisted_14 = { class: "flex min-h-0 flex-1" };
-	var _hoisted_15 = { class: "min-w-0 flex-1" };
+	var _hoisted_17 = { class: "flex min-h-0 flex-1" };
+	var _hoisted_18 = { class: "min-w-0 flex-1" };
 	var EXPORT_MAX = 500;
 	var Panel_default = defineComponent({
 		__name: "Panel",
@@ -8448,17 +8622,30 @@
 					default: return true;
 				}
 			}
+			const { state: globalState, hits: globalHits } = useGlobalSearch();
+			const scanPct = computed(() => globalState.total ? Math.round(globalState.scanned / globalState.total * 100) : 0);
 			const filtered = computed(() => {
-				const q = store.filter.trim().toLowerCase();
 				const mf = store.methodFilter;
 				const sf = store.statusFilter;
-				return store.records.filter((r) => {
+				const base = store.records.filter((r) => {
 					if (mf && r.method !== mf) return false;
 					if (sf && !matchStatus(r.status, sf)) return false;
-					if (!q) return true;
-					return r.url.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || String(r.status).includes(q);
+					return true;
 				});
+				if (store.contentSearch) {
+					if (!store.filter.trim()) return base;
+					if (globalState.scanning) return base;
+					return base.filter((r) => globalHits.value.has(r.id));
+				}
+				const q = store.filter.trim().toLowerCase();
+				if (!q) return base;
+				return base.filter((r) => r.url.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || String(r.status).includes(q));
 			});
+			function onSelectRecord(id) {
+				selectRecord(id);
+				const q = store.filter.trim();
+				if (store.contentSearch && q) requestBodySearch(q);
+			}
 			function onKeydown(e) {
 				if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
 					e.preventDefault();
@@ -8503,59 +8690,72 @@
 								class: "h-[18px] w-[18px] shrink-0",
 								draggable: "false"
 							}, null, 8, _hoisted_3),
-							_cache[7] || (_cache[7] = createBaseVNode("span", { class: "text-sm font-semibold text-sp-fg" }, "接口抓包", -1)),
+							_cache[8] || (_cache[8] = createBaseVNode("span", { class: "text-sm font-semibold text-sp-fg" }, "接口抓包", -1)),
 							createBaseVNode("span", _hoisted_4, toDisplayString(filtered.value.length) + " 条", 1)
 						]),
-						createBaseVNode("div", _hoisted_5, [_cache[8] || (_cache[8] = createBaseVNode("svg", {
-							class: "h-3.5 w-3.5 shrink-0 text-sp-faint",
-							viewBox: "0 0 24 24",
-							fill: "none",
-							stroke: "currentColor",
-							"stroke-width": "2",
-							"stroke-linecap": "round",
-							"stroke-linejoin": "round"
-						}, [createBaseVNode("circle", {
-							cx: "11",
-							cy: "11",
-							r: "8"
-						}), createBaseVNode("path", { d: "m21 21-4.3-4.3" })], -1)), withDirectives(createBaseVNode("input", {
-							"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => unref(store).filter = $event),
-							placeholder: "过滤 URL / 方法 / 状态码…",
-							class: "min-w-0 flex-1 bg-transparent text-xs text-sp-fg outline-none placeholder:text-sp-faint"
-						}, null, 512), [[vModelText, unref(store).filter]])]),
+						createBaseVNode("div", _hoisted_5, [
+							_cache[9] || (_cache[9] = createBaseVNode("svg", {
+								class: "h-3.5 w-3.5 shrink-0 text-sp-faint",
+								viewBox: "0 0 24 24",
+								fill: "none",
+								stroke: "currentColor",
+								"stroke-width": "2",
+								"stroke-linecap": "round",
+								"stroke-linejoin": "round"
+							}, [createBaseVNode("circle", {
+								cx: "11",
+								cy: "11",
+								r: "8"
+							}), createBaseVNode("path", { d: "m21 21-4.3-4.3" })], -1)),
+							withDirectives(createBaseVNode("input", {
+								"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => unref(store).filter = $event),
+								placeholder: unref(store).contentSearch ? "搜索响应体 / 请求体 / URL / 头…" : "过滤 URL / 方法 / 状态码…",
+								class: "min-w-0 flex-1 bg-transparent text-xs text-sp-fg outline-none placeholder:text-sp-faint"
+							}, null, 8, _hoisted_6), [[vModelText, unref(store).filter]]),
+							unref(store).contentSearch && unref(store).filter.trim() ? (openBlock(), createElementBlock("span", {
+								key: 0,
+								class: normalizeClass(["shrink-0 font-mono text-[10px] tabular-nums", unref(globalState).truncated ? "text-sp-warn" : "text-sp-faint"]),
+								title: unref(globalState).truncated ? "正文扫描超出预算,结果可能不完整" : unref(globalState).scanning ? "正在扫描已捕获记录" : `命中 ${unref(globalState).matched} 条记录`
+							}, toDisplayString(unref(globalState).scanning ? `${scanPct.value}%` : `${unref(globalState).totalHits} 处`), 11, _hoisted_7)) : createCommentVNode("", true),
+							createBaseVNode("button", {
+								title: unref(store).contentSearch ? "当前搜索响应体 / 请求体 / 头,点击只过滤 URL" : "当前只过滤 URL,点击搜索响应体 / 请求体 / 头",
+								class: normalizeClass(["h-6 shrink-0 cursor-pointer rounded px-1.5 text-[11px] transition-colors select-none", unref(store).contentSearch ? "bg-sp-accent-soft text-sp-accent-fg" : "text-sp-faint hover:bg-sp-hover hover:text-sp-fg"]),
+								onClick: _cache[1] || (_cache[1] = ($event) => unref(store).contentSearch = !unref(store).contentSearch)
+							}, "全文", 10, _hoisted_8)
+						]),
 						withDirectives(createBaseVNode("select", {
-							"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => unref(store).methodFilter = $event),
+							"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => unref(store).methodFilter = $event),
 							title: "按请求方法筛选",
 							class: normalizeClass(["h-7 shrink-0 cursor-pointer rounded-md bg-sp-input/80 text-xs text-sp-body ring-1 ring-sp-border outline-none focus:ring-sp-accent/60", unref(store).methodFilter ? "text-sp-accent-fg ring-sp-accent/60" : ""])
-						}, [_cache[9] || (_cache[9] = createBaseVNode("option", { value: "" }, "全部方法", -1)), (openBlock(true), createElementBlock(Fragment, null, renderList(methodOptions.value, (m) => {
+						}, [_cache[10] || (_cache[10] = createBaseVNode("option", { value: "" }, "全部方法", -1)), (openBlock(true), createElementBlock(Fragment, null, renderList(methodOptions.value, (m) => {
 							return openBlock(), createElementBlock("option", {
 								key: m,
 								value: m
-							}, toDisplayString(m), 9, _hoisted_6);
+							}, toDisplayString(m), 9, _hoisted_9);
 						}), 128))], 2), [[vModelSelect, unref(store).methodFilter]]),
 						withDirectives(createBaseVNode("select", {
-							"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => unref(store).statusFilter = $event),
+							"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => unref(store).statusFilter = $event),
 							title: "按状态码筛选",
 							class: normalizeClass(["h-7 shrink-0 cursor-pointer rounded-md bg-sp-input/80 text-xs text-sp-body ring-1 ring-sp-border outline-none focus:ring-sp-accent/60", unref(store).statusFilter ? "text-sp-accent-fg ring-sp-accent/60" : ""])
-						}, [..._cache[10] || (_cache[10] = [createStaticVNode("<option value=\"\">全部状态</option><option value=\"2xx\">2xx 成功</option><option value=\"3xx\">3xx 重定向</option><option value=\"4xx\">4xx 客户端错误</option><option value=\"5xx\">5xx 服务端错误</option><option value=\"err\">失败(无响应)</option>", 6)])], 2), [[vModelSelect, unref(store).statusFilter]]),
+						}, [..._cache[11] || (_cache[11] = [createStaticVNode("<option value=\"\">全部状态</option><option value=\"2xx\">2xx 成功</option><option value=\"3xx\">3xx 重定向</option><option value=\"4xx\">4xx 客户端错误</option><option value=\"5xx\">5xx 服务端错误</option><option value=\"err\">失败(无响应)</option>", 6)])], 2), [[vModelSelect, unref(store).statusFilter]]),
 						createBaseVNode("button", {
 							title: unref(settings).capture ? "捕获已开启,点击暂停记录新请求" : "捕获已暂停,点击恢复记录",
 							class: normalizeClass(["flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs ring-1 transition-colors", unref(settings).capture ? "bg-sp-ok/15 text-sp-ok ring-sp-ok/40" : "bg-sp-input/80 text-sp-faint ring-sp-border"]),
-							onClick: _cache[3] || (_cache[3] = ($event) => unref(settings).capture = !unref(settings).capture)
-						}, [createBaseVNode("span", { class: normalizeClass(["h-1.5 w-1.5 rounded-full", unref(settings).capture ? "bg-sp-ok" : "bg-sp-faint"]) }, null, 2), _cache[11] || (_cache[11] = createTextVNode(" 捕获 ", -1))], 10, _hoisted_7),
+							onClick: _cache[4] || (_cache[4] = ($event) => unref(settings).capture = !unref(settings).capture)
+						}, [createBaseVNode("span", { class: normalizeClass(["h-1.5 w-1.5 rounded-full", unref(settings).capture ? "bg-sp-ok" : "bg-sp-faint"]) }, null, 2), _cache[12] || (_cache[12] = createTextVNode(" 捕获 ", -1))], 10, _hoisted_10),
 						createBaseVNode("button", {
 							title: unref(settings).persist ? "持久化已开启:响应体明文写入本源 IndexedDB(页面脚本可读),点击关闭" : "持久化已关闭(推荐);开启后响应体明文写入本源 IndexedDB,供跨会话查看/导出",
 							class: normalizeClass(["flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs ring-1 transition-colors", unref(settings).persist ? "bg-sp-warn/15 text-sp-warn ring-sp-warn/40" : "bg-sp-input/80 text-sp-faint ring-sp-border"]),
-							onClick: _cache[4] || (_cache[4] = ($event) => unref(settings).persist = !unref(settings).persist)
-						}, [createBaseVNode("span", { class: normalizeClass(["h-1.5 w-1.5 rounded-full", unref(settings).persist ? "bg-sp-warn" : "bg-sp-faint"]) }, null, 2), _cache[12] || (_cache[12] = createTextVNode(" 持久化 ", -1))], 10, _hoisted_8),
-						createBaseVNode("div", _hoisted_9, [
+							onClick: _cache[5] || (_cache[5] = ($event) => unref(settings).persist = !unref(settings).persist)
+						}, [createBaseVNode("span", { class: normalizeClass(["h-1.5 w-1.5 rounded-full", unref(settings).persist ? "bg-sp-warn" : "bg-sp-faint"]) }, null, 2), _cache[13] || (_cache[13] = createTextVNode(" 持久化 ", -1))], 10, _hoisted_11),
+						createBaseVNode("div", _hoisted_12, [
 							createVNode(ThemeMenu_default),
 							__props.popout ? (openBlock(), createElementBlock("button", {
 								key: 0,
 								title: "收回页面内显示",
 								class: "flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg",
-								onClick: _cache[5] || (_cache[5] = ($event) => emit("dock"))
-							}, [..._cache[13] || (_cache[13] = [createBaseVNode("svg", {
+								onClick: _cache[6] || (_cache[6] = ($event) => emit("dock"))
+							}, [..._cache[14] || (_cache[14] = [createBaseVNode("svg", {
 								class: "h-4 w-4",
 								viewBox: "0 0 24 24",
 								fill: "none",
@@ -8573,8 +8773,8 @@
 								key: 1,
 								title: "弹出为独立窗口:可拖到其他屏幕,与页面实时同步",
 								class: "flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg",
-								onClick: _cache[6] || (_cache[6] = ($event) => emit("popout"))
-							}, [..._cache[14] || (_cache[14] = [createBaseVNode("svg", {
+								onClick: _cache[7] || (_cache[7] = ($event) => emit("popout"))
+							}, [..._cache[15] || (_cache[15] = [createBaseVNode("svg", {
 								class: "h-4 w-4",
 								viewBox: "0 0 24 24",
 								fill: "none",
@@ -8592,7 +8792,7 @@
 								disabled: !unref(store).records.length,
 								class: "flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:opacity-30 disabled:hover:bg-transparent",
 								onClick: exportAll
-							}, [..._cache[15] || (_cache[15] = [createBaseVNode("svg", {
+							}, [..._cache[16] || (_cache[16] = [createBaseVNode("svg", {
 								class: "h-4 w-4",
 								viewBox: "0 0 24 24",
 								fill: "none",
@@ -8609,13 +8809,13 @@
 									y1: "15",
 									y2: "3"
 								})
-							], -1)])], 8, _hoisted_10),
+							], -1)])], 8, _hoisted_13),
 							createBaseVNode("button", {
 								title: "清空记录",
 								disabled: !unref(store).records.length,
 								class: "flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg disabled:opacity-30 disabled:hover:bg-transparent",
 								onClick: clearRecords
-							}, [..._cache[16] || (_cache[16] = [createBaseVNode("svg", {
+							}, [..._cache[17] || (_cache[17] = [createBaseVNode("svg", {
 								class: "h-4 w-4",
 								viewBox: "0 0 24 24",
 								fill: "none",
@@ -8627,12 +8827,12 @@
 								createBaseVNode("path", { d: "M3 6h18" }),
 								createBaseVNode("path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }),
 								createBaseVNode("path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" })
-							], -1)])], 8, _hoisted_11),
+							], -1)])], 8, _hoisted_14),
 							createBaseVNode("button", {
 								title: __props.popout ? "关闭窗口(Esc)" : "关闭(Esc)",
 								class: "flex h-8 w-8 items-center justify-center rounded-md text-sp-muted transition-colors hover:bg-sp-hover hover:text-sp-fg",
 								onClick: onClose
-							}, [..._cache[17] || (_cache[17] = [createBaseVNode("svg", {
+							}, [..._cache[18] || (_cache[18] = [createBaseVNode("svg", {
 								class: "h-4 w-4",
 								viewBox: "0 0 24 24",
 								fill: "none",
@@ -8640,10 +8840,10 @@
 								"stroke-width": "2",
 								"stroke-linecap": "round",
 								"stroke-linejoin": "round"
-							}, [createBaseVNode("path", { d: "M18 6 6 18" }), createBaseVNode("path", { d: "m6 6 12 12" })], -1)])], 8, _hoisted_12)
+							}, [createBaseVNode("path", { d: "M18 6 6 18" }), createBaseVNode("path", { d: "m6 6 12 12" })], -1)])], 8, _hoisted_15)
 						])
 					]),
-					unref(settings).persist ? (openBlock(), createElementBlock("div", _hoisted_13, [..._cache[18] || (_cache[18] = [createBaseVNode("svg", {
+					unref(settings).persist ? (openBlock(), createElementBlock("div", _hoisted_16, [..._cache[19] || (_cache[19] = [createBaseVNode("svg", {
 						class: "h-3.5 w-3.5 shrink-0",
 						viewBox: "0 0 24 24",
 						fill: "none",
@@ -8656,16 +8856,22 @@
 						createBaseVNode("path", { d: "M12 9v4" }),
 						createBaseVNode("path", { d: "M12 17h.01" })
 					], -1), createTextVNode(" 持久化已开启:响应体会明文写入本源 IndexedDB,本页面脚本可读取;敏感请求头已掩码落库,仅建议在可信环境使用。 ", -1)])])) : createCommentVNode("", true),
-					createBaseVNode("div", _hoisted_14, [createVNode(RecordList_default, {
+					createBaseVNode("div", _hoisted_17, [createVNode(RecordList_default, {
 						records: filtered.value,
 						total: unref(store).records.length,
-						class: "w-[320px] shrink-0 border-r border-sp-border"
-					}, null, 8, ["records", "total"]), createBaseVNode("div", _hoisted_15, [createVNode(RecordDetail_default)])])
+						hits: unref(globalHits),
+						class: "w-[320px] shrink-0 border-r border-sp-border",
+						onSelect: onSelectRecord
+					}, null, 8, [
+						"records",
+						"total",
+						"hits"
+					]), createBaseVNode("div", _hoisted_18, [createVNode(RecordDetail_default)])])
 				], 16);
 			};
 		}
 	});
-	var main_default = "/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */\n@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-rotate-x:initial;--tw-rotate-y:initial;--tw-rotate-z:initial;--tw-skew-x:initial;--tw-skew-y:initial;--tw-space-y-reverse:0;--tw-border-style:solid;--tw-leading:initial;--tw-font-weight:initial;--tw-tracking:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-outline-style:solid;--tw-blur:initial;--tw-brightness:initial;--tw-contrast:initial;--tw-grayscale:initial;--tw-hue-rotate:initial;--tw-invert:initial;--tw-opacity:initial;--tw-saturate:initial;--tw-sepia:initial;--tw-drop-shadow:initial;--tw-drop-shadow-color:initial;--tw-drop-shadow-alpha:100%;--tw-drop-shadow-size:initial;--tw-backdrop-blur:initial;--tw-backdrop-brightness:initial;--tw-backdrop-contrast:initial;--tw-backdrop-grayscale:initial;--tw-backdrop-hue-rotate:initial;--tw-backdrop-invert:initial;--tw-backdrop-opacity:initial;--tw-backdrop-saturate:initial;--tw-backdrop-sepia:initial;--tw-ease:initial;--tw-scale-x:1;--tw-scale-y:1;--tw-scale-z:1}}}@layer theme{:root,:host{--font-sans:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";--font-mono:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace;--color-orange-400:oklch(75% .183 55.934);--color-orange-500:oklch(70.5% .213 47.604);--color-amber-200:oklch(92.4% .12 95.746);--color-amber-300:oklch(87.9% .169 91.605);--color-amber-400:oklch(82.8% .189 84.429);--color-amber-500:oklch(76.9% .188 70.08);--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-400:oklch(76.5% .177 163.223);--color-emerald-500:oklch(69.6% .17 162.48);--color-sky-300:oklch(82.8% .111 230.318);--color-sky-400:oklch(74.6% .16 232.661);--color-sky-500:oklch(68.5% .169 237.323);--color-sky-600:oklch(58.8% .158 241.966);--color-blue-300:oklch(80.9% .105 251.813);--color-blue-400:oklch(70.7% .165 254.624);--color-blue-500:oklch(62.3% .214 259.815);--color-violet-400:oklch(70.2% .183 293.541);--color-violet-500:oklch(60.6% .25 292.717);--color-rose-400:oklch(71.2% .194 13.428);--color-rose-500:oklch(64.5% .246 16.439);--color-zinc-100:oklch(96.7% .001 286.375);--color-zinc-200:oklch(92% .004 286.32);--color-zinc-300:oklch(87.1% .006 286.286);--color-zinc-400:oklch(70.5% .015 286.067);--color-zinc-500:oklch(55.2% .016 285.938);--color-zinc-600:oklch(44.2% .017 285.786);--color-zinc-700:oklch(37% .013 285.805);--color-zinc-800:oklch(27.4% .006 286.033);--color-zinc-900:oklch(21% .006 285.885);--color-zinc-950:oklch(14.1% .005 285.823);--color-black:#000;--color-white:#fff;--spacing:4px;--container-md:448px;--container-3xl:768px;--text-xs:12px;--text-xs--line-height:calc(1 / .75);--text-sm:14px;--text-sm--line-height:calc(1.25 / .875);--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--tracking-wider:.05em;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;--ease-out:cubic-bezier(0, 0, .2, 1);--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1);--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono);--color-sp-bg:var(--sp-bg);--color-sp-elev:var(--sp-elev);--color-sp-input:var(--sp-input);--color-sp-active:var(--sp-active);--color-sp-hover:var(--sp-hover);--color-sp-border:var(--sp-border);--color-sp-line:var(--sp-line);--color-sp-inset:var(--sp-inset);--color-sp-mask:var(--sp-mask);--color-sp-fg:var(--sp-fg);--color-sp-body:var(--sp-body);--color-sp-muted:var(--sp-muted);--color-sp-faint:var(--sp-faint);--color-sp-ghost:var(--sp-ghost);--color-sp-accent:var(--sp-accent);--color-sp-accent-fg:var(--sp-accent-fg);--color-sp-accent-solid:var(--sp-accent-solid);--color-sp-on-accent:var(--sp-on-accent);--color-sp-ok:var(--sp-ok);--color-sp-info:var(--sp-info);--color-sp-warn:var(--sp-warn);--color-sp-err:var(--sp-err);--color-sp-bool:var(--sp-bool)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}}@layer components;@layer utilities{.pointer-events-none{pointer-events:none}.visible{visibility:visible}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.static{position:static}.inset-0{inset:0}.inset-y-0{inset-block:0}.top-0{top:0}.top-6{top:calc(var(--spacing) * 6)}.top-full{top:100%}.right-0{right:0}.right-5{right:calc(var(--spacing) * 5)}.bottom-5{bottom:calc(var(--spacing) * 5)}.bottom-8{bottom:calc(var(--spacing) * 8)}.left-0{left:0}.left-1{left:var(--spacing)}.left-1\\/2{left:50%}.z-10{z-index:10}.z-20{z-index:20}.z-\\[2147483647\\]{z-index:2147483647}.container{width:100%}@media (width>=640px){.container{max-width:640px}}@media (width>=768px){.container{max-width:768px}}@media (width>=1024px){.container{max-width:1024px}}@media (width>=1280px){.container{max-width:1280px}}@media (width>=1536px){.container{max-width:1536px}}.mx-auto{margin-inline:auto}.my-0{margin-block:0}.my-0\\.5{margin-block:calc(var(--spacing) * .5)}.mt-0{margin-top:0}.mt-0\\.5{margin-top:calc(var(--spacing) * .5)}.mt-1{margin-top:var(--spacing)}.mt-1\\.5{margin-top:calc(var(--spacing) * 1.5)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-2\\.5{margin-top:calc(var(--spacing) * 2.5)}.mt-3{margin-top:calc(var(--spacing) * 3)}.mb-1{margin-bottom:var(--spacing)}.mb-1\\.5{margin-bottom:calc(var(--spacing) * 1.5)}.mb-3{margin-bottom:calc(var(--spacing) * 3)}.ml-1{margin-left:var(--spacing)}.ml-2{margin-left:calc(var(--spacing) * 2)}.ml-3{margin-left:calc(var(--spacing) * 3)}.ml-4{margin-left:calc(var(--spacing) * 4)}.ml-auto{margin-left:auto}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.inline{display:inline}.table{display:table}.h-1{height:var(--spacing)}.h-1\\.5{height:calc(var(--spacing) * 1.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-5{height:calc(var(--spacing) * 5)}.h-7{height:calc(var(--spacing) * 7)}.h-8{height:calc(var(--spacing) * 8)}.h-10{height:calc(var(--spacing) * 10)}.h-12{height:calc(var(--spacing) * 12)}.h-48{height:calc(var(--spacing) * 48)}.h-\\[18px\\]{height:18px}.h-full{height:100%}.max-h-48{max-height:calc(var(--spacing) * 48)}.max-h-72{max-height:calc(var(--spacing) * 72)}.max-h-\\[80vh\\]{max-height:80vh}.min-h-0{min-height:0}.w-0{width:0}.w-1{width:var(--spacing)}.w-1\\.5{width:calc(var(--spacing) * 1.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-5{width:calc(var(--spacing) * 5)}.w-7{width:calc(var(--spacing) * 7)}.w-8{width:calc(var(--spacing) * 8)}.w-10{width:calc(var(--spacing) * 10)}.w-44{width:calc(var(--spacing) * 44)}.w-48{width:calc(var(--spacing) * 48)}.w-\\[5\\.5rem\\]{width:88px}.w-\\[7ch\\]{width:7ch}.w-\\[18px\\]{width:18px}.w-\\[88px\\]{width:88px}.w-\\[320px\\]{width:320px}.w-\\[840px\\]{width:840px}.w-full{width:100%}.w-max{width:max-content}.max-w-3xl{max-width:var(--container-3xl)}.max-w-40{max-width:calc(var(--spacing) * 40)}.max-w-\\[40\\%\\]{max-width:40%}.max-w-\\[96vw\\]{max-width:96vw}.max-w-md{max-width:var(--container-md)}.min-w-0{min-width:0}.min-w-5{min-width:calc(var(--spacing) * 5)}.min-w-16{min-width:calc(var(--spacing) * 16)}.flex-1{flex:1}.shrink-0{flex-shrink:0}.-translate-x-1{--tw-translate-x:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-x-1\\/2{--tw-translate-x:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1{--tw-translate-y:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1\\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.rotate-90{rotate:90deg}.transform{transform:var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )}.cursor-grab{cursor:grab}.cursor-grabbing{cursor:grabbing}.cursor-pointer{cursor:pointer}.touch-none{touch-action:none}.resize{resize:both}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.flex-col{flex-direction:column}.items-baseline{align-items:baseline}.items-center{align-items:center}.items-start{align-items:flex-start}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.gap-0{gap:0}.gap-0\\.5{gap:calc(var(--spacing) * .5)}.gap-1{gap:var(--spacing)}.gap-1\\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-3{gap:calc(var(--spacing) * 3)}:where(.space-y-1>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(var(--spacing) * var(--tw-space-y-reverse));margin-block-end:calc(var(--spacing) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-1\\.5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 1.5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-4>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)))}.truncate{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.rounded{border-radius:4px}.rounded-\\[2px\\]{border-radius:2px}.rounded-full{border-radius:2147483647px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-md{border-radius:var(--radius-md)}.rounded-xl{border-radius:var(--radius-xl)}.border{border-style:var(--tw-border-style);border-width:1px}.border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-l{border-left-style:var(--tw-border-style);border-left-width:1px}.border-l-2{border-left-style:var(--tw-border-style);border-left-width:2px}.border-amber-500{border-color:var(--color-amber-500)}.border-blue-500{border-color:var(--color-blue-500)}.border-sp-accent{border-color:var(--sp-accent)}.border-sp-border{border-color:var(--sp-border)}.border-sp-line{border-color:var(--sp-line)}.border-sp-warn,.border-sp-warn\\/20{border-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.border-sp-warn\\/20{border-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.border-transparent{border-color:#0000}.border-white{border-color:var(--color-white)}.bg-amber-400{background-color:var(--color-amber-400)}.bg-amber-500{background-color:var(--color-amber-500)}.bg-black{background-color:var(--color-black)}.bg-blue-500{background-color:var(--color-blue-500)}.bg-emerald-400{background-color:var(--color-emerald-400)}.bg-emerald-500{background-color:var(--color-emerald-500)}.bg-orange-500{background-color:var(--color-orange-500)}.bg-rose-500{background-color:var(--color-rose-500)}.bg-sky-500{background-color:var(--color-sky-500)}.bg-sky-600{background-color:var(--color-sky-600)}.bg-sp-accent{background-color:var(--sp-accent)}.bg-sp-accent-soft{background-color:var(--sp-accent-soft)}.bg-sp-accent-solid{background-color:var(--sp-accent-solid)}.bg-sp-active{background-color:var(--sp-active)}.bg-sp-bg,.bg-sp-bg\\/90{background-color:var(--sp-bg)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bg\\/90{background-color:color-mix(in oklab, var(--sp-bg) 90%, transparent)}}.bg-sp-bool,.bg-sp-bool\\/15{background-color:var(--sp-bool)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bool\\/15{background-color:color-mix(in oklab, var(--sp-bool) 15%, transparent)}}.bg-sp-elev,.bg-sp-elev\\/60{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.bg-sp-elev\\/60{background-color:color-mix(in oklab, var(--sp-elev) 60%, transparent)}}.bg-sp-err,.bg-sp-err\\/15{background-color:var(--sp-err)}@supports (color:color-mix(in lab, red, red)){.bg-sp-err\\/15{background-color:color-mix(in oklab, var(--sp-err) 15%, transparent)}}.bg-sp-faint{background-color:var(--sp-faint)}.bg-sp-ghost,.bg-sp-ghost\\/15{background-color:var(--sp-ghost)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ghost\\/15{background-color:color-mix(in oklab, var(--sp-ghost) 15%, transparent)}}.bg-sp-hover{background-color:var(--sp-hover)}.bg-sp-info,.bg-sp-info\\/10{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/10{background-color:color-mix(in oklab, var(--sp-info) 10%, transparent)}}.bg-sp-info\\/15{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/15{background-color:color-mix(in oklab, var(--sp-info) 15%, transparent)}}.bg-sp-input,.bg-sp-input\\/60{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/60{background-color:color-mix(in oklab, var(--sp-input) 60%, transparent)}}.bg-sp-input\\/80{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/80{background-color:color-mix(in oklab, var(--sp-input) 80%, transparent)}}.bg-sp-inset{background-color:var(--sp-inset)}.bg-sp-mask{background-color:var(--sp-mask)}.bg-sp-ok,.bg-sp-ok\\/15{background-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ok\\/15{background-color:color-mix(in oklab, var(--sp-ok) 15%, transparent)}}.bg-sp-warn,.bg-sp-warn\\/10{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/10{background-color:color-mix(in oklab, var(--sp-warn) 10%, transparent)}}.bg-sp-warn\\/15{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/15{background-color:color-mix(in oklab, var(--sp-warn) 15%, transparent)}}.bg-sp-warn\\/20{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/20{background-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.bg-sp-warn\\/35{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/35{background-color:color-mix(in oklab, var(--sp-warn) 35%, transparent)}}.bg-transparent{background-color:#0000}.bg-violet-500{background-color:var(--color-violet-500)}.bg-zinc-500{background-color:var(--color-zinc-500)}.bg-zinc-600{background-color:var(--color-zinc-600)}.bg-zinc-800{background-color:var(--color-zinc-800)}.bg-zinc-900{background-color:var(--color-zinc-900)}.bg-zinc-950{background-color:var(--color-zinc-950)}.p-0{padding:0}.p-0\\.5{padding:calc(var(--spacing) * .5)}.p-2{padding:calc(var(--spacing) * 2)}.p-3{padding:calc(var(--spacing) * 3)}.p-4{padding:calc(var(--spacing) * 4)}.p-8{padding:calc(var(--spacing) * 8)}.px-1{padding-inline:var(--spacing)}.px-1\\.5{padding-inline:calc(var(--spacing) * 1.5)}.px-2{padding-inline:calc(var(--spacing) * 2)}.px-2\\.5{padding-inline:calc(var(--spacing) * 2.5)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-4{padding-inline:calc(var(--spacing) * 4)}.px-6{padding-inline:calc(var(--spacing) * 6)}.py-0{padding-block:0}.py-0\\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-1\\.5{padding-block:calc(var(--spacing) * 1.5)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-2\\.5{padding-block:calc(var(--spacing) * 2.5)}.py-8{padding-block:calc(var(--spacing) * 8)}.pr-2{padding-right:calc(var(--spacing) * 2)}.pr-3{padding-right:calc(var(--spacing) * 3)}.pr-4{padding-right:calc(var(--spacing) * 4)}.pb-0{padding-bottom:0}.pb-0\\.5{padding-bottom:calc(var(--spacing) * .5)}.pl-2{padding-left:calc(var(--spacing) * 2)}.pl-2\\.5{padding-left:calc(var(--spacing) * 2.5)}.pl-3{padding-left:calc(var(--spacing) * 3)}.pl-4{padding-left:calc(var(--spacing) * 4)}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:var(--font-mono)}.font-sans{font-family:var(--font-sans)}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.text-\\[10px\\]{font-size:10px}.text-\\[11px\\]{font-size:11px}.leading-4{--tw-leading:calc(var(--spacing) * 4);line-height:calc(var(--spacing) * 4)}.font-bold{--tw-font-weight:var(--font-weight-bold);font-weight:var(--font-weight-bold)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-normal{--tw-font-weight:var(--font-weight-normal);font-weight:var(--font-weight-normal)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.tracking-wider{--tw-tracking:var(--tracking-wider);letter-spacing:var(--tracking-wider)}.break-all{word-break:break-all}.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-amber-300{color:var(--color-amber-300)}.text-amber-400{color:var(--color-amber-400)}.text-blue-300{color:var(--color-blue-300)}.text-blue-400{color:var(--color-blue-400)}.text-emerald-300{color:var(--color-emerald-300)}.text-emerald-400{color:var(--color-emerald-400)}.text-orange-400{color:var(--color-orange-400)}.text-rose-400{color:var(--color-rose-400)}.text-sky-300{color:var(--color-sky-300)}.text-sky-400{color:var(--color-sky-400)}.text-sp-accent-fg{color:var(--sp-accent-fg)}.text-sp-body{color:var(--sp-body)}.text-sp-bool{color:var(--sp-bool)}.text-sp-err{color:var(--sp-err)}.text-sp-faint{color:var(--sp-faint)}.text-sp-fg{color:var(--sp-fg)}.text-sp-ghost{color:var(--sp-ghost)}.text-sp-info{color:var(--sp-info)}.text-sp-muted{color:var(--sp-muted)}.text-sp-ok{color:var(--sp-ok)}.text-sp-on-accent{color:var(--sp-on-accent)}.text-sp-warn,.text-sp-warn\\/80{color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.text-sp-warn\\/80{color:color-mix(in oklab, var(--sp-warn) 80%, transparent)}}.text-violet-400{color:var(--color-violet-400)}.text-white{color:var(--color-white)}.text-zinc-100{color:var(--color-zinc-100)}.text-zinc-200{color:var(--color-zinc-200)}.text-zinc-300{color:var(--color-zinc-300)}.text-zinc-400{color:var(--color-zinc-400)}.text-zinc-500{color:var(--color-zinc-500)}.text-zinc-600{color:var(--color-zinc-600)}.text-zinc-700{color:var(--color-zinc-700)}.text-zinc-800{color:var(--color-zinc-800)}.capitalize{text-transform:capitalize}.uppercase{text-transform:uppercase}.underline{text-decoration-line:underline}.opacity-0{opacity:0}.opacity-70{opacity:.7}.shadow{--tw-shadow:0 1px 3px 0 var(--tw-shadow-color,#0000001a), 0 1px 2px -1px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px var(--tw-shadow-color,#00000040);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px var(--tw-shadow-color,#0000001a), 0 4px 6px -4px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-2{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-black{--tw-shadow-color:#000}@supports (color:color-mix(in lab, red, red)){.shadow-black{--tw-shadow-color:color-mix(in oklab, var(--color-black) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/40{--tw-shadow-color:#0006}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/40{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 40%, transparent) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/60{--tw-shadow-color:#0009}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/60{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 60%, transparent) var(--tw-shadow-alpha), transparent)}}.ring-amber-500{--tw-ring-color:var(--color-amber-500)}.ring-blue-500{--tw-ring-color:var(--color-blue-500)}.ring-emerald-500{--tw-ring-color:var(--color-emerald-500)}.ring-sky-500{--tw-ring-color:var(--color-sky-500)}.ring-sp-accent,.ring-sp-accent\\/40{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 40%, transparent)}}.ring-sp-accent\\/60{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/60{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.ring-sp-border{--tw-ring-color:var(--sp-border)}.ring-sp-fg{--tw-ring-color:var(--sp-fg)}.ring-sp-info,.ring-sp-info\\/30{--tw-ring-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.ring-sp-info\\/30{--tw-ring-color:color-mix(in oklab, var(--sp-info) 30%, transparent)}}.ring-sp-ok,.ring-sp-ok\\/40{--tw-ring-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.ring-sp-ok\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-ok) 40%, transparent)}}.ring-sp-warn,.ring-sp-warn\\/40{--tw-ring-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.ring-sp-warn\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-warn) 40%, transparent)}}.ring-transparent{--tw-ring-color:transparent}.ring-white{--tw-ring-color:var(--color-white)}.ring-offset-2{--tw-ring-offset-width:2px;--tw-ring-offset-shadow:var(--tw-ring-inset, ) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color)}.ring-offset-sp-elev{--tw-ring-offset-color:var(--sp-elev)}.outline{outline-style:var(--tw-outline-style);outline-width:1px}.filter{filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, )}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-all{transition-property:all;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-transform{transition-property:transform,translate,scale,rotate;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-none{transition-property:none}.ease-out{--tw-ease:var(--ease-out);transition-timing-function:var(--ease-out)}.outline-none{--tw-outline-style:none;outline-style:none}.select-none{-webkit-user-select:none;user-select:none}.ring-inset{--tw-ring-inset:inset}.placeholder\\:text-sp-faint::placeholder{color:var(--sp-faint)}.last\\:border-b-0:last-child{border-bottom-style:var(--tw-border-style);border-bottom-width:0}.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}@media (hover:hover){.hover\\:scale-105:hover{--tw-scale-x:105%;--tw-scale-y:105%;--tw-scale-z:105%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:scale-110:hover{--tw-scale-x:110%;--tw-scale-y:110%;--tw-scale-z:110%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:bg-sp-elev\\/90:hover{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.hover\\:bg-sp-elev\\/90:hover{background-color:color-mix(in oklab, var(--sp-elev) 90%, transparent)}}.hover\\:bg-sp-hover:hover{background-color:var(--sp-hover)}.hover\\:text-sp-accent-fg:hover{color:var(--sp-accent-fg)}.hover\\:text-sp-fg:hover{color:var(--sp-fg)}.hover\\:underline:hover{text-decoration-line:underline}.hover\\:opacity-90:hover{opacity:.9}}.focus\\:ring-1:focus{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.active\\:scale-95:active{--tw-scale-x:95%;--tw-scale-y:95%;--tw-scale-z:95%;scale:var(--tw-scale-x) var(--tw-scale-y)}@media (hover:hover){.enabled\\:hover\\:bg-sp-hover:enabled:hover{background-color:var(--sp-hover)}.enabled\\:hover\\:text-sp-fg:enabled:hover{color:var(--sp-fg)}}.disabled\\:cursor-not-allowed:disabled{cursor:not-allowed}.disabled\\:opacity-30:disabled{opacity:.3}.disabled\\:opacity-40:disabled{opacity:.4}@media (hover:hover){.disabled\\:hover\\:bg-transparent:disabled:hover{background-color:#0000}}}:host{--sp-bg:#09090b;--sp-elev:#18181b;--sp-input:#27272a;--sp-active:#52525b;--sp-hover:#ffffff0d;--sp-border:#ffffff1a;--sp-line:#ffffff0d;--sp-inset:#0000004d;--sp-mask:#000000b3;--sp-fg:#e4e4e7;--sp-body:#d4d4d8;--sp-muted:#a1a1aa;--sp-faint:#71717a;--sp-ghost:#52525b;--sp-scrollbar:#3f3f46;--sp-scrollbar-hover:#52525b;--sp-ok:#34d399;--sp-info:#7dd3fc;--sp-warn:#fbbf24;--sp-err:#fb7185;--sp-bool:#c084fc;--sp-on-accent:#fff;--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--sp-accent-soft:#3b82f64d;--sp-soft-faint:#b9b9c0;--sp-soft-ghost:#9c9ca4;--tw-border-style:solid}.sp-root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;font-size:16px}[data-sp-mode=light]{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light;--sp-bg:#fff;--sp-elev:#f4f4f5;--sp-input:#e4e4e7;--sp-active:#d4d4d8;--sp-hover:#0000000d;--sp-border:#0000001a;--sp-line:#0000000f;--sp-inset:#0000000d;--sp-mask:#00000073;--sp-fg:#18181b;--sp-body:#3f3f46;--sp-muted:#52525b;--sp-faint:#71717a;--sp-ghost:#a1a1aa;--sp-scrollbar:#c4c4c8;--sp-scrollbar-hover:#a1a1aa;--sp-ok:#059669;--sp-info:#0369a1;--sp-warn:#b45309;--sp-err:#e11d48;--sp-bool:#7e22ce;--sp-accent-soft:#2563eb1f;--sp-soft-faint:#565660;--sp-soft-ghost:#6a6972}[data-sp-accent=blue]{--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--sp-accent-soft:#3b82f64d}[data-sp-accent=violet]{--sp-accent:#8b5cf6;--sp-accent-fg:#c4b5fd;--sp-accent-solid:#7c3aed;--sp-accent-soft:#8b5cf652}[data-sp-accent=teal]{--sp-accent:#14b8a6;--sp-accent-fg:#5eead4;--sp-accent-solid:#0d9488;--sp-accent-soft:#14b8a647}[data-sp-accent=orange]{--sp-accent:#f97316;--sp-accent-fg:#fdba74;--sp-accent-solid:#ea580c;--sp-accent-soft:#f9731647}[data-sp-mode=light][data-sp-accent=blue]{--sp-accent:#2563eb;--sp-accent-fg:#1d4ed8;--sp-accent-solid:#2563eb;--sp-accent-soft:#2563eb1f}[data-sp-mode=light][data-sp-accent=violet]{--sp-accent:#7c3aed;--sp-accent-fg:#6d28d9;--sp-accent-solid:#6d28d9;--sp-accent-soft:#7c3aed1f}[data-sp-mode=light][data-sp-accent=teal]{--sp-accent:#0d9488;--sp-accent-fg:#0f766e;--sp-accent-solid:#0f766e;--sp-accent-soft:#0d94881f}[data-sp-mode=light][data-sp-accent=orange]{--sp-accent:#ea580c;--sp-accent-fg:#c2410c;--sp-accent-solid:#c2410c;--sp-accent-soft:#ea580c1f}.sp-on-soft{--sp-faint:var(--sp-soft-faint);--sp-ghost:var(--sp-soft-ghost)}.sp-scroll{scrollbar-width:thin;scrollbar-color:var(--sp-scrollbar) transparent;overscroll-behavior:contain}.sp-scroll::-webkit-scrollbar{width:8px;height:8px}.sp-scroll::-webkit-scrollbar-thumb{background:var(--sp-scrollbar);border-radius:9999px}.sp-scroll::-webkit-scrollbar-thumb:hover{background:var(--sp-scrollbar-hover)}.sp-scroll::-webkit-scrollbar-track{background:0 0}.sp-drawer-enter-active,.sp-drawer-leave-active{transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s}.sp-drawer-enter-from,.sp-drawer-leave-to{transform:translate(100%)}@keyframes sp-pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}to{transform:scale(1)}}.sp-pop{animation:.3s ease-out sp-pop}@property --tw-translate-x{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-y{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-z{syntax:\"*\";inherits:false;initial-value:0}@property --tw-rotate-x{syntax:\"*\";inherits:false}@property --tw-rotate-y{syntax:\"*\";inherits:false}@property --tw-rotate-z{syntax:\"*\";inherits:false}@property --tw-skew-x{syntax:\"*\";inherits:false}@property --tw-skew-y{syntax:\"*\";inherits:false}@property --tw-space-y-reverse{syntax:\"*\";inherits:false;initial-value:0}@property --tw-border-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-leading{syntax:\"*\";inherits:false}@property --tw-font-weight{syntax:\"*\";inherits:false}@property --tw-tracking{syntax:\"*\";inherits:false}@property --tw-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:\"*\";inherits:false}@property --tw-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:\"*\";inherits:false}@property --tw-inset-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:\"*\";inherits:false}@property --tw-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:\"*\";inherits:false}@property --tw-inset-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:\"*\";inherits:false}@property --tw-ring-offset-width{syntax:\"<length>\";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:\"*\";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-outline-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-blur{syntax:\"*\";inherits:false}@property --tw-brightness{syntax:\"*\";inherits:false}@property --tw-contrast{syntax:\"*\";inherits:false}@property --tw-grayscale{syntax:\"*\";inherits:false}@property --tw-hue-rotate{syntax:\"*\";inherits:false}@property --tw-invert{syntax:\"*\";inherits:false}@property --tw-opacity{syntax:\"*\";inherits:false}@property --tw-saturate{syntax:\"*\";inherits:false}@property --tw-sepia{syntax:\"*\";inherits:false}@property --tw-drop-shadow{syntax:\"*\";inherits:false}@property --tw-drop-shadow-color{syntax:\"*\";inherits:false}@property --tw-drop-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-drop-shadow-size{syntax:\"*\";inherits:false}@property --tw-backdrop-blur{syntax:\"*\";inherits:false}@property --tw-backdrop-brightness{syntax:\"*\";inherits:false}@property --tw-backdrop-contrast{syntax:\"*\";inherits:false}@property --tw-backdrop-grayscale{syntax:\"*\";inherits:false}@property --tw-backdrop-hue-rotate{syntax:\"*\";inherits:false}@property --tw-backdrop-invert{syntax:\"*\";inherits:false}@property --tw-backdrop-opacity{syntax:\"*\";inherits:false}@property --tw-backdrop-saturate{syntax:\"*\";inherits:false}@property --tw-backdrop-sepia{syntax:\"*\";inherits:false}@property --tw-ease{syntax:\"*\";inherits:false}@property --tw-scale-x{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-y{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-z{syntax:\"*\";inherits:false;initial-value:1}";
+	var main_default = "/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */\n@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-rotate-x:initial;--tw-rotate-y:initial;--tw-rotate-z:initial;--tw-skew-x:initial;--tw-skew-y:initial;--tw-space-y-reverse:0;--tw-border-style:solid;--tw-leading:initial;--tw-font-weight:initial;--tw-tracking:initial;--tw-ordinal:initial;--tw-slashed-zero:initial;--tw-numeric-figure:initial;--tw-numeric-spacing:initial;--tw-numeric-fraction:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-outline-style:solid;--tw-blur:initial;--tw-brightness:initial;--tw-contrast:initial;--tw-grayscale:initial;--tw-hue-rotate:initial;--tw-invert:initial;--tw-opacity:initial;--tw-saturate:initial;--tw-sepia:initial;--tw-drop-shadow:initial;--tw-drop-shadow-color:initial;--tw-drop-shadow-alpha:100%;--tw-drop-shadow-size:initial;--tw-backdrop-blur:initial;--tw-backdrop-brightness:initial;--tw-backdrop-contrast:initial;--tw-backdrop-grayscale:initial;--tw-backdrop-hue-rotate:initial;--tw-backdrop-invert:initial;--tw-backdrop-opacity:initial;--tw-backdrop-saturate:initial;--tw-backdrop-sepia:initial;--tw-ease:initial;--tw-scale-x:1;--tw-scale-y:1;--tw-scale-z:1}}}@layer theme{:root,:host{--font-sans:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";--font-mono:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace;--color-orange-400:oklch(75% .183 55.934);--color-orange-500:oklch(70.5% .213 47.604);--color-amber-200:oklch(92.4% .12 95.746);--color-amber-300:oklch(87.9% .169 91.605);--color-amber-400:oklch(82.8% .189 84.429);--color-amber-500:oklch(76.9% .188 70.08);--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-400:oklch(76.5% .177 163.223);--color-emerald-500:oklch(69.6% .17 162.48);--color-sky-300:oklch(82.8% .111 230.318);--color-sky-400:oklch(74.6% .16 232.661);--color-sky-500:oklch(68.5% .169 237.323);--color-sky-600:oklch(58.8% .158 241.966);--color-blue-300:oklch(80.9% .105 251.813);--color-blue-400:oklch(70.7% .165 254.624);--color-blue-500:oklch(62.3% .214 259.815);--color-violet-400:oklch(70.2% .183 293.541);--color-violet-500:oklch(60.6% .25 292.717);--color-rose-400:oklch(71.2% .194 13.428);--color-rose-500:oklch(64.5% .246 16.439);--color-zinc-100:oklch(96.7% .001 286.375);--color-zinc-200:oklch(92% .004 286.32);--color-zinc-300:oklch(87.1% .006 286.286);--color-zinc-400:oklch(70.5% .015 286.067);--color-zinc-500:oklch(55.2% .016 285.938);--color-zinc-600:oklch(44.2% .017 285.786);--color-zinc-700:oklch(37% .013 285.805);--color-zinc-800:oklch(27.4% .006 286.033);--color-zinc-900:oklch(21% .006 285.885);--color-zinc-950:oklch(14.1% .005 285.823);--color-black:#000;--color-white:#fff;--spacing:4px;--container-md:448px;--container-3xl:768px;--text-xs:12px;--text-xs--line-height:calc(1 / .75);--text-sm:14px;--text-sm--line-height:calc(1.25 / .875);--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--tracking-wider:.05em;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;--ease-out:cubic-bezier(0, 0, .2, 1);--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1);--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono);--color-sp-bg:var(--sp-bg);--color-sp-elev:var(--sp-elev);--color-sp-input:var(--sp-input);--color-sp-active:var(--sp-active);--color-sp-hover:var(--sp-hover);--color-sp-border:var(--sp-border);--color-sp-line:var(--sp-line);--color-sp-inset:var(--sp-inset);--color-sp-mask:var(--sp-mask);--color-sp-fg:var(--sp-fg);--color-sp-body:var(--sp-body);--color-sp-muted:var(--sp-muted);--color-sp-faint:var(--sp-faint);--color-sp-ghost:var(--sp-ghost);--color-sp-accent:var(--sp-accent);--color-sp-accent-fg:var(--sp-accent-fg);--color-sp-accent-solid:var(--sp-accent-solid);--color-sp-on-accent:var(--sp-on-accent);--color-sp-ok:var(--sp-ok);--color-sp-info:var(--sp-info);--color-sp-warn:var(--sp-warn);--color-sp-err:var(--sp-err);--color-sp-bool:var(--sp-bool)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}}@layer components;@layer utilities{.pointer-events-none{pointer-events:none}.visible{visibility:visible}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.static{position:static}.inset-0{inset:0}.inset-y-0{inset-block:0}.top-0{top:0}.top-6{top:calc(var(--spacing) * 6)}.top-full{top:100%}.right-0{right:0}.right-5{right:calc(var(--spacing) * 5)}.bottom-5{bottom:calc(var(--spacing) * 5)}.bottom-8{bottom:calc(var(--spacing) * 8)}.left-0{left:0}.left-1{left:var(--spacing)}.left-1\\/2{left:50%}.z-10{z-index:10}.z-20{z-index:20}.z-\\[2147483647\\]{z-index:2147483647}.container{width:100%}@media (width>=640px){.container{max-width:640px}}@media (width>=768px){.container{max-width:768px}}@media (width>=1024px){.container{max-width:1024px}}@media (width>=1280px){.container{max-width:1280px}}@media (width>=1536px){.container{max-width:1536px}}.mx-auto{margin-inline:auto}.my-0{margin-block:0}.my-0\\.5{margin-block:calc(var(--spacing) * .5)}.mt-0{margin-top:0}.mt-0\\.5{margin-top:calc(var(--spacing) * .5)}.mt-1{margin-top:var(--spacing)}.mt-1\\.5{margin-top:calc(var(--spacing) * 1.5)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-2\\.5{margin-top:calc(var(--spacing) * 2.5)}.mt-3{margin-top:calc(var(--spacing) * 3)}.mb-1{margin-bottom:var(--spacing)}.mb-1\\.5{margin-bottom:calc(var(--spacing) * 1.5)}.mb-3{margin-bottom:calc(var(--spacing) * 3)}.ml-1{margin-left:var(--spacing)}.ml-2{margin-left:calc(var(--spacing) * 2)}.ml-3{margin-left:calc(var(--spacing) * 3)}.ml-4{margin-left:calc(var(--spacing) * 4)}.ml-auto{margin-left:auto}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.inline{display:inline}.table{display:table}.h-1{height:var(--spacing)}.h-1\\.5{height:calc(var(--spacing) * 1.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-5{height:calc(var(--spacing) * 5)}.h-6{height:calc(var(--spacing) * 6)}.h-7{height:calc(var(--spacing) * 7)}.h-8{height:calc(var(--spacing) * 8)}.h-10{height:calc(var(--spacing) * 10)}.h-12{height:calc(var(--spacing) * 12)}.h-48{height:calc(var(--spacing) * 48)}.h-\\[18px\\]{height:18px}.h-full{height:100%}.max-h-48{max-height:calc(var(--spacing) * 48)}.max-h-72{max-height:calc(var(--spacing) * 72)}.max-h-\\[80vh\\]{max-height:80vh}.min-h-0{min-height:0}.w-0{width:0}.w-1{width:var(--spacing)}.w-1\\.5{width:calc(var(--spacing) * 1.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-5{width:calc(var(--spacing) * 5)}.w-7{width:calc(var(--spacing) * 7)}.w-8{width:calc(var(--spacing) * 8)}.w-10{width:calc(var(--spacing) * 10)}.w-44{width:calc(var(--spacing) * 44)}.w-48{width:calc(var(--spacing) * 48)}.w-\\[7ch\\]{width:7ch}.w-\\[18px\\]{width:18px}.w-\\[88px\\]{width:88px}.w-\\[320px\\]{width:320px}.w-\\[840px\\]{width:840px}.w-full{width:100%}.w-max{width:max-content}.max-w-3xl{max-width:var(--container-3xl)}.max-w-40{max-width:calc(var(--spacing) * 40)}.max-w-\\[40\\%\\]{max-width:40%}.max-w-\\[96vw\\]{max-width:96vw}.max-w-md{max-width:var(--container-md)}.min-w-0{min-width:0}.min-w-5{min-width:calc(var(--spacing) * 5)}.min-w-16{min-width:calc(var(--spacing) * 16)}.flex-1{flex:1}.shrink-0{flex-shrink:0}.-translate-x-1{--tw-translate-x:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-x-1\\/2{--tw-translate-x:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1{--tw-translate-y:calc(var(--spacing) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.-translate-y-1\\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.rotate-90{rotate:90deg}.transform{transform:var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )}.cursor-grab{cursor:grab}.cursor-grabbing{cursor:grabbing}.cursor-pointer{cursor:pointer}.touch-none{touch-action:none}.resize{resize:both}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.flex-col{flex-direction:column}.items-baseline{align-items:baseline}.items-center{align-items:center}.items-start{align-items:flex-start}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.gap-0{gap:0}.gap-0\\.5{gap:calc(var(--spacing) * .5)}.gap-1{gap:var(--spacing)}.gap-1\\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-3{gap:calc(var(--spacing) * 3)}:where(.space-y-1>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(var(--spacing) * var(--tw-space-y-reverse));margin-block-end:calc(var(--spacing) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-1\\.5>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 1.5) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-y-reverse)))}:where(.space-y-4>:not(:last-child)){--tw-space-y-reverse:0;margin-block-start:calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));margin-block-end:calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)))}.truncate{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.rounded{border-radius:4px}.rounded-\\[2px\\]{border-radius:2px}.rounded-full{border-radius:2147483647px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-md{border-radius:var(--radius-md)}.rounded-xl{border-radius:var(--radius-xl)}.border{border-style:var(--tw-border-style);border-width:1px}.border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-l{border-left-style:var(--tw-border-style);border-left-width:1px}.border-l-2{border-left-style:var(--tw-border-style);border-left-width:2px}.border-amber-500{border-color:var(--color-amber-500)}.border-blue-500{border-color:var(--color-blue-500)}.border-sp-accent{border-color:var(--sp-accent)}.border-sp-border{border-color:var(--sp-border)}.border-sp-line{border-color:var(--sp-line)}.border-sp-warn,.border-sp-warn\\/20{border-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.border-sp-warn\\/20{border-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.border-transparent{border-color:#0000}.border-white{border-color:var(--color-white)}.bg-amber-400{background-color:var(--color-amber-400)}.bg-amber-500{background-color:var(--color-amber-500)}.bg-black{background-color:var(--color-black)}.bg-blue-500{background-color:var(--color-blue-500)}.bg-emerald-400{background-color:var(--color-emerald-400)}.bg-emerald-500{background-color:var(--color-emerald-500)}.bg-orange-500{background-color:var(--color-orange-500)}.bg-rose-500{background-color:var(--color-rose-500)}.bg-sky-500{background-color:var(--color-sky-500)}.bg-sky-600{background-color:var(--color-sky-600)}.bg-sp-accent{background-color:var(--sp-accent)}.bg-sp-accent-soft{background-color:var(--sp-accent-soft)}.bg-sp-accent-solid{background-color:var(--sp-accent-solid)}.bg-sp-accent\\/15{background-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.bg-sp-accent\\/15{background-color:color-mix(in oklab, var(--sp-accent) 15%, transparent)}}.bg-sp-active{background-color:var(--sp-active)}.bg-sp-bg,.bg-sp-bg\\/90{background-color:var(--sp-bg)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bg\\/90{background-color:color-mix(in oklab, var(--sp-bg) 90%, transparent)}}.bg-sp-bool,.bg-sp-bool\\/15{background-color:var(--sp-bool)}@supports (color:color-mix(in lab, red, red)){.bg-sp-bool\\/15{background-color:color-mix(in oklab, var(--sp-bool) 15%, transparent)}}.bg-sp-elev,.bg-sp-elev\\/60{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.bg-sp-elev\\/60{background-color:color-mix(in oklab, var(--sp-elev) 60%, transparent)}}.bg-sp-err,.bg-sp-err\\/15{background-color:var(--sp-err)}@supports (color:color-mix(in lab, red, red)){.bg-sp-err\\/15{background-color:color-mix(in oklab, var(--sp-err) 15%, transparent)}}.bg-sp-faint{background-color:var(--sp-faint)}.bg-sp-ghost,.bg-sp-ghost\\/15{background-color:var(--sp-ghost)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ghost\\/15{background-color:color-mix(in oklab, var(--sp-ghost) 15%, transparent)}}.bg-sp-hover{background-color:var(--sp-hover)}.bg-sp-info,.bg-sp-info\\/10{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/10{background-color:color-mix(in oklab, var(--sp-info) 10%, transparent)}}.bg-sp-info\\/15{background-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.bg-sp-info\\/15{background-color:color-mix(in oklab, var(--sp-info) 15%, transparent)}}.bg-sp-input,.bg-sp-input\\/60{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/60{background-color:color-mix(in oklab, var(--sp-input) 60%, transparent)}}.bg-sp-input\\/80{background-color:var(--sp-input)}@supports (color:color-mix(in lab, red, red)){.bg-sp-input\\/80{background-color:color-mix(in oklab, var(--sp-input) 80%, transparent)}}.bg-sp-inset{background-color:var(--sp-inset)}.bg-sp-mask{background-color:var(--sp-mask)}.bg-sp-ok,.bg-sp-ok\\/15{background-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.bg-sp-ok\\/15{background-color:color-mix(in oklab, var(--sp-ok) 15%, transparent)}}.bg-sp-warn,.bg-sp-warn\\/10{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/10{background-color:color-mix(in oklab, var(--sp-warn) 10%, transparent)}}.bg-sp-warn\\/15{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/15{background-color:color-mix(in oklab, var(--sp-warn) 15%, transparent)}}.bg-sp-warn\\/20{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/20{background-color:color-mix(in oklab, var(--sp-warn) 20%, transparent)}}.bg-sp-warn\\/35{background-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.bg-sp-warn\\/35{background-color:color-mix(in oklab, var(--sp-warn) 35%, transparent)}}.bg-transparent{background-color:#0000}.bg-violet-500{background-color:var(--color-violet-500)}.bg-zinc-500{background-color:var(--color-zinc-500)}.bg-zinc-600{background-color:var(--color-zinc-600)}.bg-zinc-800{background-color:var(--color-zinc-800)}.bg-zinc-900{background-color:var(--color-zinc-900)}.bg-zinc-950{background-color:var(--color-zinc-950)}.p-0{padding:0}.p-0\\.5{padding:calc(var(--spacing) * .5)}.p-2{padding:calc(var(--spacing) * 2)}.p-3{padding:calc(var(--spacing) * 3)}.p-4{padding:calc(var(--spacing) * 4)}.p-8{padding:calc(var(--spacing) * 8)}.px-1{padding-inline:var(--spacing)}.px-1\\.5{padding-inline:calc(var(--spacing) * 1.5)}.px-2{padding-inline:calc(var(--spacing) * 2)}.px-2\\.5{padding-inline:calc(var(--spacing) * 2.5)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-4{padding-inline:calc(var(--spacing) * 4)}.px-6{padding-inline:calc(var(--spacing) * 6)}.py-0{padding-block:0}.py-0\\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-1\\.5{padding-block:calc(var(--spacing) * 1.5)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-2\\.5{padding-block:calc(var(--spacing) * 2.5)}.py-8{padding-block:calc(var(--spacing) * 8)}.pr-2{padding-right:calc(var(--spacing) * 2)}.pr-3{padding-right:calc(var(--spacing) * 3)}.pr-4{padding-right:calc(var(--spacing) * 4)}.pb-0{padding-bottom:0}.pb-0\\.5{padding-bottom:calc(var(--spacing) * .5)}.pl-2{padding-left:calc(var(--spacing) * 2)}.pl-2\\.5{padding-left:calc(var(--spacing) * 2.5)}.pl-3{padding-left:calc(var(--spacing) * 3)}.pl-4{padding-left:calc(var(--spacing) * 4)}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:var(--font-mono)}.font-sans{font-family:var(--font-sans)}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.text-\\[10px\\]{font-size:10px}.text-\\[11px\\]{font-size:11px}.leading-4{--tw-leading:calc(var(--spacing) * 4);line-height:calc(var(--spacing) * 4)}.font-bold{--tw-font-weight:var(--font-weight-bold);font-weight:var(--font-weight-bold)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-normal{--tw-font-weight:var(--font-weight-normal);font-weight:var(--font-weight-normal)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.tracking-wider{--tw-tracking:var(--tracking-wider);letter-spacing:var(--tracking-wider)}.break-all{word-break:break-all}.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-amber-300{color:var(--color-amber-300)}.text-amber-400{color:var(--color-amber-400)}.text-blue-300{color:var(--color-blue-300)}.text-blue-400{color:var(--color-blue-400)}.text-emerald-300{color:var(--color-emerald-300)}.text-emerald-400{color:var(--color-emerald-400)}.text-orange-400{color:var(--color-orange-400)}.text-rose-400{color:var(--color-rose-400)}.text-sky-300{color:var(--color-sky-300)}.text-sky-400{color:var(--color-sky-400)}.text-sp-accent-fg{color:var(--sp-accent-fg)}.text-sp-body{color:var(--sp-body)}.text-sp-bool{color:var(--sp-bool)}.text-sp-err{color:var(--sp-err)}.text-sp-faint{color:var(--sp-faint)}.text-sp-fg{color:var(--sp-fg)}.text-sp-ghost{color:var(--sp-ghost)}.text-sp-info{color:var(--sp-info)}.text-sp-muted{color:var(--sp-muted)}.text-sp-ok{color:var(--sp-ok)}.text-sp-on-accent{color:var(--sp-on-accent)}.text-sp-warn,.text-sp-warn\\/80{color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.text-sp-warn\\/80{color:color-mix(in oklab, var(--sp-warn) 80%, transparent)}}.text-violet-400{color:var(--color-violet-400)}.text-white{color:var(--color-white)}.text-zinc-100{color:var(--color-zinc-100)}.text-zinc-200{color:var(--color-zinc-200)}.text-zinc-300{color:var(--color-zinc-300)}.text-zinc-400{color:var(--color-zinc-400)}.text-zinc-500{color:var(--color-zinc-500)}.text-zinc-600{color:var(--color-zinc-600)}.text-zinc-700{color:var(--color-zinc-700)}.text-zinc-800{color:var(--color-zinc-800)}.capitalize{text-transform:capitalize}.uppercase{text-transform:uppercase}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, )}.underline{text-decoration-line:underline}.opacity-0{opacity:0}.opacity-70{opacity:.7}.shadow{--tw-shadow:0 1px 3px 0 var(--tw-shadow-color,#0000001a), 0 1px 2px -1px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px var(--tw-shadow-color,#00000040);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px var(--tw-shadow-color,#0000001a), 0 4px 6px -4px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-2{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-black{--tw-shadow-color:#000}@supports (color:color-mix(in lab, red, red)){.shadow-black{--tw-shadow-color:color-mix(in oklab, var(--color-black) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/40{--tw-shadow-color:#0006}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/40{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 40%, transparent) var(--tw-shadow-alpha), transparent)}}.shadow-black\\/60{--tw-shadow-color:#0009}@supports (color:color-mix(in lab, red, red)){.shadow-black\\/60{--tw-shadow-color:color-mix(in oklab, color-mix(in oklab, var(--color-black) 60%, transparent) var(--tw-shadow-alpha), transparent)}}.ring-amber-500{--tw-ring-color:var(--color-amber-500)}.ring-blue-500{--tw-ring-color:var(--color-blue-500)}.ring-emerald-500{--tw-ring-color:var(--color-emerald-500)}.ring-sky-500{--tw-ring-color:var(--color-sky-500)}.ring-sp-accent,.ring-sp-accent\\/40{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 40%, transparent)}}.ring-sp-accent\\/60{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.ring-sp-accent\\/60{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.ring-sp-border{--tw-ring-color:var(--sp-border)}.ring-sp-fg{--tw-ring-color:var(--sp-fg)}.ring-sp-info,.ring-sp-info\\/30{--tw-ring-color:var(--sp-info)}@supports (color:color-mix(in lab, red, red)){.ring-sp-info\\/30{--tw-ring-color:color-mix(in oklab, var(--sp-info) 30%, transparent)}}.ring-sp-ok,.ring-sp-ok\\/40{--tw-ring-color:var(--sp-ok)}@supports (color:color-mix(in lab, red, red)){.ring-sp-ok\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-ok) 40%, transparent)}}.ring-sp-warn,.ring-sp-warn\\/40{--tw-ring-color:var(--sp-warn)}@supports (color:color-mix(in lab, red, red)){.ring-sp-warn\\/40{--tw-ring-color:color-mix(in oklab, var(--sp-warn) 40%, transparent)}}.ring-transparent{--tw-ring-color:transparent}.ring-white{--tw-ring-color:var(--color-white)}.ring-offset-2{--tw-ring-offset-width:2px;--tw-ring-offset-shadow:var(--tw-ring-inset, ) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color)}.ring-offset-sp-elev{--tw-ring-offset-color:var(--sp-elev)}.outline{outline-style:var(--tw-outline-style);outline-width:1px}.filter{filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );backdrop-filter:var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, )}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-all{transition-property:all;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-transform{transition-property:transform,translate,scale,rotate;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-none{transition-property:none}.ease-out{--tw-ease:var(--ease-out);transition-timing-function:var(--ease-out)}.outline-none{--tw-outline-style:none;outline-style:none}.select-none{-webkit-user-select:none;user-select:none}.ring-inset{--tw-ring-inset:inset}.placeholder\\:text-sp-faint::placeholder{color:var(--sp-faint)}.last\\:border-b-0:last-child{border-bottom-style:var(--tw-border-style);border-bottom-width:0}.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus-within\\:ring-sp-accent\\/60:focus-within{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}@media (hover:hover){.hover\\:scale-105:hover{--tw-scale-x:105%;--tw-scale-y:105%;--tw-scale-z:105%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:scale-110:hover{--tw-scale-x:110%;--tw-scale-y:110%;--tw-scale-z:110%;scale:var(--tw-scale-x) var(--tw-scale-y)}.hover\\:bg-sp-elev\\/90:hover{background-color:var(--sp-elev)}@supports (color:color-mix(in lab, red, red)){.hover\\:bg-sp-elev\\/90:hover{background-color:color-mix(in oklab, var(--sp-elev) 90%, transparent)}}.hover\\:bg-sp-hover:hover{background-color:var(--sp-hover)}.hover\\:text-sp-accent-fg:hover{color:var(--sp-accent-fg)}.hover\\:text-sp-fg:hover{color:var(--sp-fg)}.hover\\:underline:hover{text-decoration-line:underline}.hover\\:opacity-90:hover{opacity:.9}}.focus\\:ring-1:focus{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:var(--sp-accent)}@supports (color:color-mix(in lab, red, red)){.focus\\:ring-sp-accent\\/60:focus{--tw-ring-color:color-mix(in oklab, var(--sp-accent) 60%, transparent)}}.active\\:scale-95:active{--tw-scale-x:95%;--tw-scale-y:95%;--tw-scale-z:95%;scale:var(--tw-scale-x) var(--tw-scale-y)}@media (hover:hover){.enabled\\:hover\\:bg-sp-hover:enabled:hover{background-color:var(--sp-hover)}.enabled\\:hover\\:text-sp-fg:enabled:hover{color:var(--sp-fg)}}.disabled\\:cursor-not-allowed:disabled{cursor:not-allowed}.disabled\\:opacity-30:disabled{opacity:.3}.disabled\\:opacity-40:disabled{opacity:.4}@media (hover:hover){.disabled\\:hover\\:bg-transparent:disabled:hover{background-color:#0000}}}:host{--sp-bg:#09090b;--sp-elev:#18181b;--sp-input:#27272a;--sp-active:#52525b;--sp-hover:#ffffff0d;--sp-border:#ffffff1a;--sp-line:#ffffff0d;--sp-inset:#0000004d;--sp-mask:#000000b3;--sp-fg:#e4e4e7;--sp-body:#d4d4d8;--sp-muted:#a1a1aa;--sp-faint:#71717a;--sp-ghost:#52525b;--sp-scrollbar:#3f3f46;--sp-scrollbar-hover:#52525b;--sp-ok:#34d399;--sp-info:#7dd3fc;--sp-warn:#fbbf24;--sp-err:#fb7185;--sp-bool:#c084fc;--sp-on-accent:#fff;--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--sp-accent-soft:#3b82f64d;--sp-soft-faint:#b9b9c0;--sp-soft-ghost:#9c9ca4;--tw-border-style:solid}.sp-root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;font-size:16px}[data-sp-mode=light]{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light;--sp-bg:#fff;--sp-elev:#f4f4f5;--sp-input:#e4e4e7;--sp-active:#d4d4d8;--sp-hover:#0000000d;--sp-border:#0000001a;--sp-line:#0000000f;--sp-inset:#0000000d;--sp-mask:#00000073;--sp-fg:#18181b;--sp-body:#3f3f46;--sp-muted:#52525b;--sp-faint:#71717a;--sp-ghost:#a1a1aa;--sp-scrollbar:#c4c4c8;--sp-scrollbar-hover:#a1a1aa;--sp-ok:#059669;--sp-info:#0369a1;--sp-warn:#b45309;--sp-err:#e11d48;--sp-bool:#7e22ce;--sp-accent-soft:#2563eb1f;--sp-soft-faint:#565660;--sp-soft-ghost:#6a6972}[data-sp-accent=blue]{--sp-accent:#3b82f6;--sp-accent-fg:#93c5fd;--sp-accent-solid:#2563eb;--sp-accent-soft:#3b82f64d}[data-sp-accent=violet]{--sp-accent:#8b5cf6;--sp-accent-fg:#c4b5fd;--sp-accent-solid:#7c3aed;--sp-accent-soft:#8b5cf652}[data-sp-accent=teal]{--sp-accent:#14b8a6;--sp-accent-fg:#5eead4;--sp-accent-solid:#0d9488;--sp-accent-soft:#14b8a647}[data-sp-accent=orange]{--sp-accent:#f97316;--sp-accent-fg:#fdba74;--sp-accent-solid:#ea580c;--sp-accent-soft:#f9731647}[data-sp-mode=light][data-sp-accent=blue]{--sp-accent:#2563eb;--sp-accent-fg:#1d4ed8;--sp-accent-solid:#2563eb;--sp-accent-soft:#2563eb1f}[data-sp-mode=light][data-sp-accent=violet]{--sp-accent:#7c3aed;--sp-accent-fg:#6d28d9;--sp-accent-solid:#6d28d9;--sp-accent-soft:#7c3aed1f}[data-sp-mode=light][data-sp-accent=teal]{--sp-accent:#0d9488;--sp-accent-fg:#0f766e;--sp-accent-solid:#0f766e;--sp-accent-soft:#0d94881f}[data-sp-mode=light][data-sp-accent=orange]{--sp-accent:#ea580c;--sp-accent-fg:#c2410c;--sp-accent-solid:#c2410c;--sp-accent-soft:#ea580c1f}.sp-on-soft{--sp-faint:var(--sp-soft-faint);--sp-ghost:var(--sp-soft-ghost)}.sp-scroll{scrollbar-width:thin;scrollbar-color:var(--sp-scrollbar) transparent;overscroll-behavior:contain}.sp-scroll::-webkit-scrollbar{width:8px;height:8px}.sp-scroll::-webkit-scrollbar-thumb{background:var(--sp-scrollbar);border-radius:9999px}.sp-scroll::-webkit-scrollbar-thumb:hover{background:var(--sp-scrollbar-hover)}.sp-scroll::-webkit-scrollbar-track{background:0 0}.sp-drawer-enter-active,.sp-drawer-leave-active{transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s}.sp-drawer-enter-from,.sp-drawer-leave-to{transform:translate(100%)}@keyframes sp-pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}to{transform:scale(1)}}.sp-pop{animation:.3s ease-out sp-pop}@property --tw-translate-x{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-y{syntax:\"*\";inherits:false;initial-value:0}@property --tw-translate-z{syntax:\"*\";inherits:false;initial-value:0}@property --tw-rotate-x{syntax:\"*\";inherits:false}@property --tw-rotate-y{syntax:\"*\";inherits:false}@property --tw-rotate-z{syntax:\"*\";inherits:false}@property --tw-skew-x{syntax:\"*\";inherits:false}@property --tw-skew-y{syntax:\"*\";inherits:false}@property --tw-space-y-reverse{syntax:\"*\";inherits:false;initial-value:0}@property --tw-border-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-leading{syntax:\"*\";inherits:false}@property --tw-font-weight{syntax:\"*\";inherits:false}@property --tw-tracking{syntax:\"*\";inherits:false}@property --tw-ordinal{syntax:\"*\";inherits:false}@property --tw-slashed-zero{syntax:\"*\";inherits:false}@property --tw-numeric-figure{syntax:\"*\";inherits:false}@property --tw-numeric-spacing{syntax:\"*\";inherits:false}@property --tw-numeric-fraction{syntax:\"*\";inherits:false}@property --tw-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:\"*\";inherits:false}@property --tw-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:\"*\";inherits:false}@property --tw-inset-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:\"*\";inherits:false}@property --tw-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:\"*\";inherits:false}@property --tw-inset-ring-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:\"*\";inherits:false}@property --tw-ring-offset-width{syntax:\"<length>\";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:\"*\";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:\"*\";inherits:false;initial-value:0 0 #0000}@property --tw-outline-style{syntax:\"*\";inherits:false;initial-value:solid}@property --tw-blur{syntax:\"*\";inherits:false}@property --tw-brightness{syntax:\"*\";inherits:false}@property --tw-contrast{syntax:\"*\";inherits:false}@property --tw-grayscale{syntax:\"*\";inherits:false}@property --tw-hue-rotate{syntax:\"*\";inherits:false}@property --tw-invert{syntax:\"*\";inherits:false}@property --tw-opacity{syntax:\"*\";inherits:false}@property --tw-saturate{syntax:\"*\";inherits:false}@property --tw-sepia{syntax:\"*\";inherits:false}@property --tw-drop-shadow{syntax:\"*\";inherits:false}@property --tw-drop-shadow-color{syntax:\"*\";inherits:false}@property --tw-drop-shadow-alpha{syntax:\"<percentage>\";inherits:false;initial-value:100%}@property --tw-drop-shadow-size{syntax:\"*\";inherits:false}@property --tw-backdrop-blur{syntax:\"*\";inherits:false}@property --tw-backdrop-brightness{syntax:\"*\";inherits:false}@property --tw-backdrop-contrast{syntax:\"*\";inherits:false}@property --tw-backdrop-grayscale{syntax:\"*\";inherits:false}@property --tw-backdrop-hue-rotate{syntax:\"*\";inherits:false}@property --tw-backdrop-invert{syntax:\"*\";inherits:false}@property --tw-backdrop-opacity{syntax:\"*\";inherits:false}@property --tw-backdrop-saturate{syntax:\"*\";inherits:false}@property --tw-backdrop-sepia{syntax:\"*\";inherits:false}@property --tw-ease{syntax:\"*\";inherits:false}@property --tw-scale-x{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-y{syntax:\"*\";inherits:false;initial-value:1}@property --tw-scale-z{syntax:\"*\";inherits:false;initial-value:1}";
 	var popout = reactive({ open: false });
 	var WINDOW_NAME = "sniffer-panel-popout";
 	var WINDOW_FEATURES = "popup,width=960,height=720";

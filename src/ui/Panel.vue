@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue';
-import { store, clearAll, getBody } from '../store/records';
+import { store, clearAll, getBody, selectRecord } from '../store/records';
 import { settings, themeAttrs } from '../store/settings';
 import { db } from '../capture/db';
 import { maskRecordHeaders } from '../capture/sensitive';
 import { downloadText } from './utils';
+import { useGlobalSearch } from './globalSearch';
 // 面板内嵌 LOGO(64px,构建时内联为 data URL,不依赖外链)
 import logoUrl from '../assets/logo-64.png';
 import RecordList from './RecordList.vue';
@@ -53,23 +54,46 @@ function matchStatus(status: number, f: string): boolean {
   }
 }
 
+/** 全文搜索状态(仅在 store.contentSearch 为 true 时实际扫描) */
+const { state: globalState, hits: globalHits } = useGlobalSearch();
+
+const scanPct = computed(() =>
+  globalState.total ? Math.round((globalState.scanned / globalState.total) * 100) : 0,
+);
+
 const filtered = computed(() => {
-  const q = store.filter.trim().toLowerCase();
   const mf = store.methodFilter;
   const sf = store.statusFilter;
-  return store.records.filter(
-    (r) => {
-      if (mf && r.method !== mf) return false;
-      if (sf && !matchStatus(r.status, sf)) return false;
-      if (!q) return true;
-      return (
-        r.url.toLowerCase().includes(q) ||
-        r.method.toLowerCase().includes(q) ||
-        String(r.status).includes(q)
-      );
-    },
+  const base = store.records.filter((r) => {
+    if (mf && r.method !== mf) return false;
+    if (sf && !matchStatus(r.status, sf)) return false;
+    return true;
+  });
+
+  // 全文模式:命中集合由 globalSearch 统一维护,URL 匹配不再单独处理
+  if (store.contentSearch) {
+    if (!store.filter.trim()) return base;
+    // 扫描期间先展示全部,完成后再收敛到命中记录
+    if (globalState.scanning) return base;
+    return base.filter((r) => globalHits.value.has(r.id));
+  }
+
+  const q = store.filter.trim().toLowerCase();
+  if (!q) return base;
+  return base.filter(
+    (r) =>
+      r.url.toLowerCase().includes(q) ||
+      r.method.toLowerCase().includes(q) ||
+      String(r.status).includes(q),
   );
 });
+
+/** 点选记录:全文模式下把关键词带进详情搜索条,自动定位首处命中 */
+function onSelectRecord(id: string): void {
+  selectRecord(id);
+  const q = store.filter.trim();
+  if (store.contentSearch && q) requestBodySearch(q);
+}
 
 /** 方法下拉只列当前记录里出现过的,避免空选项 */
 
@@ -158,9 +182,39 @@ async function clearRecords(): Promise<void> {
         </svg>
         <input
           v-model="store.filter"
-          placeholder="过滤 URL / 方法 / 状态码…"
+          :placeholder="
+            store.contentSearch
+              ? '搜索响应体 / 请求体 / URL / 头…'
+              : '过滤 URL / 方法 / 状态码…'
+          "
           class="min-w-0 flex-1 bg-transparent text-xs text-sp-fg outline-none placeholder:text-sp-faint"
         />
+        <span
+          v-if="store.contentSearch && store.filter.trim()"
+          class="shrink-0 font-mono text-[10px] tabular-nums"
+          :class="globalState.truncated ? 'text-sp-warn' : 'text-sp-faint'"
+          :title="
+            globalState.truncated
+              ? '正文扫描超出预算,结果可能不完整'
+              : globalState.scanning
+                ? '正在扫描已捕获记录'
+                : `命中 ${globalState.matched} 条记录`
+          "
+        >{{ globalState.scanning ? `${scanPct}%` : `${globalState.totalHits} 处` }}</span>
+        <button
+          :title="
+            store.contentSearch
+              ? '当前搜索响应体 / 请求体 / 头,点击只过滤 URL'
+              : '当前只过滤 URL,点击搜索响应体 / 请求体 / 头'
+          "
+          class="h-6 shrink-0 cursor-pointer rounded px-1.5 text-[11px] transition-colors select-none"
+          :class="
+            store.contentSearch
+              ? 'bg-sp-accent-soft text-sp-accent-fg'
+              : 'text-sp-faint hover:bg-sp-hover hover:text-sp-fg'
+          "
+          @click="store.contentSearch = !store.contentSearch"
+        >全文</button>
       </div>
 
       <select
@@ -284,7 +338,13 @@ async function clearRecords(): Promise<void> {
     </div>
 
     <div class="flex min-h-0 flex-1">
-      <RecordList :records="filtered" :total="store.records.length" class="w-[320px] shrink-0 border-r border-sp-border" />
+      <RecordList
+        :records="filtered"
+        :total="store.records.length"
+        :hits="globalHits"
+        class="w-[320px] shrink-0 border-r border-sp-border"
+        @select="onSelectRecord"
+      />
       <!-- RecordDetail 是 v-if/v-else 多根组件,class 无法透传,宽度由这层包装提供 -->
       <div class="min-w-0 flex-1">
         <RecordDetail />

@@ -44,7 +44,10 @@ export interface BodySearchState {
 
 /** 面板任意位置 Ctrl/Cmd+F 时递增,详情里的搜索条响应打开 */
 const searchDemand = ref(0);
-export function requestBodySearch(): void {
+/** 由列表全文搜索带入的关键词,消费一次后置空 */
+let pendingQuery: string | null = null;
+export function requestBodySearch(query?: string): void {
+  if (query != null) pendingQuery = query;
   searchDemand.value++;
 }
 
@@ -198,7 +201,23 @@ export function useBodySearch(
     s.elapsedMs = 0;
     if (s.open && s.query) schedule();
   });
+  // 正文异步就绪(如 IndexedDB 补读)且搜索条已打开时补搜一次,避免关键词先到、正文后到导致空结果
+  watch(body, () => {
+    if (s.open && s.query) schedule();
+  });
   watch(searchDemand, () => {
+    const q = pendingQuery;
+    pendingQuery = null;
+    if (q != null) {
+      // 带关键词时无条件打开:正文可能还在加载,由 body watcher 在就绪后补搜
+      const changed = s.query !== q;
+      s.query = q;
+      // 列表全文搜索固定忽略大小写,详情里保持同样的匹配口径,避免命中却搜不到
+      s.ignoreCase = true;
+      s.open = true;
+      if (!changed) schedule();
+      return;
+    }
     if (available.value) s.open = true;
   });
   onBeforeUnmount(() => {

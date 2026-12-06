@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { store, selectRecord } from '../store/records';
+import { store } from '../store/records';
 import type { CapturedRecord } from '../types';
 import { fmtBytes, fmtDuration, relTime, methodClass, statusClass, shortUrl } from './utils';
 
@@ -15,7 +15,19 @@ const OVERSCAN = 8;
 /** 距底部小于该值视为"贴底",新记录到达时自动跟随 */
 const STICK_THRESHOLD = 12;
 
-const props = defineProps<{ records: CapturedRecord[]; total?: number }>();
+const props = defineProps<{
+  records: CapturedRecord[];
+  total?: number;
+  /** 全文搜索的命中处数(仅全文模式有值) */
+  hits?: Map<string, number>;
+}>();
+const emit = defineEmits<{ select: [id: string] }>();
+
+/** 命中数展示:超过上限显示 999+ */
+function hitLabel(id: string): string {
+  const n = props.hits?.get(id);
+  return n == null ? '' : n >= 1000 ? '999+' : String(n);
+}
 
 const viewport = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
@@ -58,7 +70,7 @@ watch(() => props.records, onRecordsChange);
 
 // 换筛选条件回到顶部,避免停在旧位置的空白区
 watch(
-  () => [store.filter, store.methodFilter, store.statusFilter],
+  () => [store.filter, store.methodFilter, store.statusFilter, store.contentSearch],
   async () => {
     stick = false;
     await nextTick();
@@ -102,7 +114,7 @@ onBeforeUnmount(() => {
                 ? 'sp-on-soft border-sp-accent bg-sp-accent-soft'
                 : 'border-transparent hover:bg-sp-hover'
             "
-            @click="selectRecord(r.id)"
+            @click="emit('select', r.id)"
           >
             <div class="flex items-center gap-1.5">
               <span
@@ -118,7 +130,12 @@ onBeforeUnmount(() => {
                 class="rounded bg-sp-bool/15 px-1.5 py-0.5 text-[10px] text-sp-bool"
               >流</span>
               <span v-if="r.oversized" class="rounded bg-sp-warn/15 px-1.5 py-0.5 text-[10px] text-sp-warn">大</span>
-              <span class="ml-auto font-mono text-[10px] text-sp-faint">{{ fmtBytes(r.size) }}</span>
+              <span
+                v-if="hitLabel(r.id)"
+                class="ml-auto shrink-0 whitespace-nowrap rounded bg-sp-accent/15 px-1.5 py-0.5 font-mono text-[10px] text-sp-accent-fg"
+                title="全文搜索命中处数"
+              >{{ hitLabel(r.id) }} 处</span>
+              <span class="font-mono text-[10px] text-sp-faint" :class="hitLabel(r.id) ? 'ml-1' : 'ml-auto'">{{ fmtBytes(r.size) }}</span>
             </div>
             <!-- 选中行把 URL 提到主文字色:强调色底上比 body 更抓眼,也是这一行的视觉锚点 -->
             <div class="mt-1 truncate font-mono text-xs" :class="r.id === store.selectedId ? 'text-sp-fg' : 'text-sp-body'" :title="r.url">{{ shortUrl(r.url) }}</div>
@@ -131,9 +148,13 @@ onBeforeUnmount(() => {
         <svg class="h-8 w-8 text-sp-ghost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
         </svg>
-        <p class="text-xs text-sp-faint">{{ total ? '无匹配记录' : '暂无捕获记录' }}</p>
+        <p class="text-xs text-sp-faint">{{ total ? (store.contentSearch ? '无内容命中' : '无匹配记录') : '暂无捕获记录' }}</p>
         <p class="text-[10px] text-sp-ghost">
-          {{ total ? '试试放宽关键词,或把方法 / 状态筛选切回“全部”' : '页面发出的 fetch / XHR 请求会自动出现在这里' }}
+          {{ total
+            ? (store.contentSearch
+              ? '试试更短的关键词,或切回「全文」旁的模式只过滤 URL'
+              : '试试放宽关键词,或把方法 / 状态筛选切回“全部”')
+            : '页面发出的 fetch / XHR 请求会自动出现在这里' }}
         </p>
       </div>
     </div>
