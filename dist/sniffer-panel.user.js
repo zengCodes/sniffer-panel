@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ⚡接口抓包面板｜网络请求监控·JSON查看器
 // @namespace    sniffer-panel
-// @version      0.1.12
+// @version      0.1.13
 // @author       sniffer-panel
 // @description  🔎 大 JSON 也能秒搜:30MB+ 响应体 Ctrl+F 直接搜,支持正则 / 仅键 / 仅值,结果带 JSONPath 逐个跳转 ｜ 🌳 JSON 树逐层展开、双击复制 ｜ 🔍 fetch / XHR / SSE 全量捕获 ｜ 📦 一键导出 JSON ｜ 🛡️ 纯本地不上传 ｜ ⚡ 右下角一键打开,不用开 DevTools,任意网站装上即用。
 // @license      MIT
