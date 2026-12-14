@@ -60,6 +60,17 @@ export function safeFileName(name: string, fallback = 'download'): string {
 
 export function downloadText(name: string, text: string, mime = 'application/json'): void {
   const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  triggerDownload(name, blob);
+}
+
+/** 下载原始字节(protobuf / 图片等二进制响应体) */
+export function downloadBytes(name: string, bytes: Uint8Array, mime = 'application/octet-stream'): void {
+  // TS 5.7+ 的 Uint8Array 泛型把 buffer 建模成 ArrayBuffer | SharedArrayBuffer,而 BlobPart 只接受后者以外
+  // 的确定类型;这里的字节来自 ArrayBuffer,断言即可,不必为了类型再复制一份
+  triggerDownload(name, new Blob([bytes as unknown as BlobPart], { type: mime }));
+}
+
+function triggerDownload(name: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -1,24 +1,32 @@
 <script setup lang="ts">
 import { computed, markRaw, nextTick, ref, shallowRef, watch } from 'vue';
-import { store, getBody, getRecord } from '../store/records';
+import { store, getBody, getBodyBytes, getRecord } from '../store/records';
 import { settings } from '../store/settings';
 import { db } from '../capture/db';
 import { isSensitiveHeader, MASK } from '../capture/sensitive';
+import { base64ToBytes, bytesToBase64 } from '../proto/bytes';
 import type { HeaderPair } from '../types';
 import BodySearch from './BodySearch.vue';
 import RawView from './RawView.vue';
+import HexView from './HexView.vue';
+import ProtoView from './ProtoView.vue';
 import HitList from './HitList.vue';
 import JsonIndexTree, { type TreeCtx } from './JsonIndexTree.vue';
 import { ScanAbortedError, useBodySearch } from './bodySearch';
 import { type JsonIndex, JsonIndexError, makeScopeFilter, nodeAt } from './jsonIndex';
 import { buildIndexAnywhere } from './workerClient';
-import { copyText, downloadText, fmtBytes, safeFileName } from './utils';
+import { copyText, downloadBytes, downloadText, fmtBytes, safeFileName } from './utils';
 
-const TABS = ['JSON', 'Raw', 'Headers'] as const;
-type Tab = (typeof TABS)[number];
+/**
+ * 文本响应走 JSON 树 / Raw;二进制响应(protobuf 等)走 Protobuf 解析 / Hex。
+ * 两类视图互斥,tab 列表按记录类型动态给出。
+ */
+type Tab = 'JSON' | 'Raw' | 'Headers' | 'Protobuf' | 'Hex';
 
 const tab = ref<Tab>('JSON');
 const fullBody = ref('');
+/** 二进制响应体的原始字节(shallowRef:几 MB 的 TypedArray 不该进响应式代理) */
+const fullBytes = shallowRef<Uint8Array | null>(null);
 const loadingBody = ref(false);
 const copied = ref(false);
 
@@ -28,6 +36,28 @@ const record = computed(() => {
   void store.selectedVersion;
   return getRecord(store.selectedId);
 });
+
+const isBinary = computed(() => !!record.value?.binary);
+
+const tabs = computed<{ id: Tab; label: string }[]>(() =>
+  isBinary.value
+    ? [
+        { id: 'Protobuf', label: 'Protobuf' },
+        { id: 'Hex', label: 'Hex' },
+        { id: 'Headers', label: 'Headers' },
+      ]
+    : [
+        { id: 'JSON', label: 'JSON 树' },
+        { id: 'Raw', label: 'Raw' },
+        { id: 'Headers', label: 'Headers' },
+      ],
+);
+
+const hasBody = computed(() => (isBinary.value ? !!fullBytes.value : !!fullBody.value));
+
+const EMPTY_BYTES = new Uint8Array(0);
+/** Hex 视图要求非空 Uint8Array;数据缺失时上层会先给提示,这里只做类型兜底 */
+const hexBytes = computed(() => fullBytes.value ?? EMPTY_BYTES);
 
 /**
  * JSON 视图走"偏移索引树":顺序扫一遍原文只记偏移(TypedArray),不 JSON.parse,
@@ -62,7 +92,13 @@ const search = useBodySearch(
   fullBody,
   () => record.value?.id,
   scopeFilter,
-  computed(() => tab.value !== 'Headers' && !!record.value && !!fullBody.value && !loadingBody.value),
+  computed(
+    () =>
+      (tab.value === 'JSON' || tab.value === 'Raw') &&
+      !!record.value &&
+      !!fullBody.value &&
+      !loadingBody.value,
+  ),
 );
 
 watch(
@@ -70,10 +106,33 @@ watch(
   async (id) => {
     buildCtl?.abort();
     fullBody.value = '';
+    fullBytes.value = null;
     resetIndex();
     if (id == null) return;
+    const rec = record.value;
+    // 二进制响应:原始字节单独存放(内存缓存 / IndexedDB 的 base64),不参与 JSON 树与全文搜索
+    if (rec?.binary) {
+      if (tab.value !== 'Protobuf' && tab.value !== 'Hex' && tab.value !== 'Headers') tab.value = 'Protobuf';
+      let bytes = getBodyBytes(id);
+      if (!bytes && settings.persist) {
+        loadingBody.value = true;
+        const saved = await db.get(id);
+        loadingBody.value = false;
+        const decoded = saved?.bodyB64 ? base64ToBytes(saved.bodyB64) : null;
+        // 空数组同样视为不可用(历史数据里可能存过空 base64 或已 detach 的字节)
+        bytes = decoded && decoded.byteLength > 0 ? decoded : null;
+      }
+      fullBytes.value = bytes;
+      if (!bytes) {
+        idxError.value =
+          '该二进制响应体的原始字节不可用:可能已被页面转移(transfer)给 Worker、超出 32MB 缓存被淘汰,或未被持久化;重新请求一次即可查看';
+      }
+      return;
+    }
+    // 从二进制记录切回文本记录时,把 tab 拉回文本视图
+    if (tab.value === 'Protobuf' || tab.value === 'Hex') tab.value = 'JSON';
     // 响应体统一存放在 store 的有界缓存里(列表记录只留摘要);持久化开启时可从 IndexedDB 兜底
-    let body = getBody(id) ?? record.value?.body ?? '';
+    let body = getBody(id) ?? rec?.body ?? '';
     if (!body && settings.persist) {
       loadingBody.value = true;
       const r = await db.get(id);
@@ -81,7 +140,7 @@ watch(
       loadingBody.value = false;
     }
     fullBody.value = body;
-    if (!body && (record.value?.size ?? 0) > 0) {
+    if (!body && (rec?.size ?? 0) > 0) {
       idxError.value = '该响应体已不在内存缓存中(超出 32MB 预算被淘汰),且未持久化到 IndexedDB,无法读取详情;可开启持久化后重新请求';
       return;
     }
@@ -194,20 +253,52 @@ async function locateInTree(i: number): Promise<void> {
 function onKeydown(e: KeyboardEvent): void {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
     e.preventDefault();
-    if (tab.value !== 'Headers' && fullBody.value) search.open();
+    if ((tab.value === 'JSON' || tab.value === 'Raw') && fullBody.value) search.open();
   }
 }
 
+/** 二进制响应的下载扩展名:瓦片用 .pbf,图片 / wasm 等按 content-type 给常见后缀 */
+function binaryExt(ctype: string, url: string): string {
+  const ct = ctype.toLowerCase();
+  if (ct.includes('protobuf') || ct.includes('vector-tile') || /\/\d+\/\d+\/\d+(?:\?|$)/.test(url)) return '.pbf';
+  if (ct.includes('png')) return '.png';
+  if (ct.includes('jpeg') || ct.includes('jpg')) return '.jpg';
+  if (ct.includes('gif')) return '.gif';
+  if (ct.includes('webp')) return '.webp';
+  if (ct.includes('svg')) return '.svg';
+  if (ct.includes('wasm')) return '.wasm';
+  if (ct.includes('pdf')) return '.pdf';
+  if (ct.includes('zip')) return '.zip';
+  return '.bin';
+}
+
 async function copyBody(): Promise<void> {
+  if (isBinary.value) {
+    // 二进制没有可读文本:复制 base64,方便粘到其他工具里解码
+    const bytes = fullBytes.value;
+    if (!bytes) return;
+    copied.value = await copyText(bytesToBase64(bytes));
+    setTimeout(() => (copied.value = false), 1200);
+    return;
+  }
   if (!fullBody.value) return;
   copied.value = await copyText(fullBody.value);
   setTimeout(() => (copied.value = false), 1200);
 }
 
 function downloadBody(): void {
-  if (!record.value || !fullBody.value) return;
+  const rec = record.value;
+  if (!rec) return;
   // 文件名来自 URL 尾段,清洗特殊字符并限长
-  const base = safeFileName(record.value.url.split('/').pop()?.split('?')[0] || 'response', 'response');
+  const base = safeFileName(rec.url.split('/').pop()?.split('?')[0] || 'response', 'response');
+  if (rec.binary) {
+    const bytes = fullBytes.value;
+    if (!bytes) return;
+    const ext = binaryExt(rec.contentType, rec.url);
+    downloadBytes(base.endsWith(ext) ? base : `${base}${ext}`, bytes, rec.contentType || 'application/octet-stream');
+    return;
+  }
+  if (!fullBody.value) return;
   downloadText(base.endsWith('.json') ? base : `${base}.json`, fullBody.value);
 }
 
@@ -230,11 +321,15 @@ const prettyReqBody = computed(() => {
 const prettyReqTruncated = computed(() => (prettyReqBody.value?.length ?? 0) > PRETTY_REQ_LIMIT);
 
 function downloadRecord(): void {
-  if (!record.value) return;
-  // 响应体不在列表记录里,导出时用详情已读取的全文补回
+  const rec = record.value;
+  if (!rec) return;
+  // 响应体不在列表记录里,导出时用详情已读取的全文补回;二进制不塞 base64(可能几 MB),提示另行下载
+  const body = rec.binary
+    ? `(二进制响应,${rec.size} 字节;原始内容请用顶栏「下载响应体」获取)`
+    : fullBody.value;
   downloadText(
-    `record-${record.value.id}.json`,
-    JSON.stringify({ ...record.value, body: fullBody.value }, null, 2),
+    `record-${rec.id}.json`,
+    JSON.stringify({ ...rec, body }, null, 2),
   );
 }
 </script>
@@ -245,13 +340,13 @@ function downloadRecord(): void {
     <div class="flex h-10 shrink-0 items-center gap-3 border-b border-sp-border px-4">
       <div class="flex shrink-0 gap-0.5 rounded-md bg-sp-input/60 p-0.5 ring-1 ring-sp-border">
         <button
-          v-for="t in TABS"
-          :key="t"
+          v-for="t in tabs"
+          :key="t.id"
           class="rounded px-2.5 py-1 text-xs whitespace-nowrap transition-colors"
-          :class="tab === t ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted hover:text-sp-fg'"
-          @click="tab = t"
+          :class="tab === t.id ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted hover:text-sp-fg'"
+          @click="tab = t.id"
         >
-          {{ t === 'JSON' ? 'JSON 树' : t }}
+          {{ t.label }}
         </button>
       </div>
 
@@ -276,12 +371,13 @@ function downloadRecord(): void {
       </button>
 
       <span class="ml-auto min-w-0 truncate font-mono text-[11px] text-sp-faint" :title="record.contentType">
+        <span v-if="isBinary" class="rounded bg-sp-bool/15 px-1.5 py-0.5 text-[10px] text-sp-bool">二进制</span>
         {{ sizeLabel }} · {{ record.contentType || '(无 content-type)' }}
       </span>
 
       <div class="flex shrink-0 items-center gap-1">
         <button
-          v-if="tab !== 'Headers'"
+          v-if="tab === 'JSON' || tab === 'Raw'"
           :title="!fullBody ? '响应体为空,无可搜索内容' : search.s.open ? '关闭搜索(Esc)' : '搜索响应体(Ctrl+F)'"
           class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           :class="search.s.open ? 'bg-sp-accent-soft text-sp-accent-fg' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
@@ -294,10 +390,10 @@ function downloadRecord(): void {
           </svg>
         </button>
         <button
-          :title="!fullBody ? '响应体为空,无可复制内容' : copied ? '已复制' : '复制响应体'"
+          :title="!hasBody ? '响应体为空,无可复制内容' : copied ? '已复制' : isBinary ? '复制响应体(base64)' : '复制响应体'"
           class="flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           :class="copied ? 'text-sp-ok' : 'text-sp-muted enabled:hover:bg-sp-hover enabled:hover:text-sp-fg'"
-          :disabled="!fullBody"
+          :disabled="!hasBody"
           @click="copyBody"
         >
           <svg v-if="copied" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
@@ -307,9 +403,9 @@ function downloadRecord(): void {
           </svg>
         </button>
         <button
-          :title="!fullBody ? '响应体为空,无可下载内容;需要完整信息请用右侧「导出整条记录」' : '下载响应体文件'"
+          :title="!hasBody ? '响应体为空,无可下载内容;需要完整信息请用右侧「导出整条记录」' : isBinary ? '下载响应体原始文件' : '下载响应体文件'"
           class="flex h-7 w-7 items-center justify-center rounded-md text-sp-muted transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-sp-hover enabled:hover:text-sp-fg"
-          :disabled="!fullBody"
+          :disabled="!hasBody"
           @click="downloadBody"
         >
           <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -334,7 +430,7 @@ function downloadRecord(): void {
     <!-- 内容区:搜索条(JSON / Raw 共用)+ 各 Tab 自持滚动 -->
     <div class="flex min-h-0 flex-1 flex-col">
       <BodySearch
-        v-if="search.s.open && tab !== 'Headers'"
+        v-if="search.s.open && (tab === 'JSON' || tab === 'Raw')"
         :s="search.s"
         :total="search.total.value"
         :can-scope="search.canScope.value"
@@ -400,6 +496,31 @@ function downloadRecord(): void {
           :lens="search.s.lens"
           :active="search.s.active"
         />
+      </template>
+
+      <!-- Protobuf:二进制响应的解析视图(MVT / 通用线格式) -->
+      <template v-else-if="tab === 'Protobuf'">
+        <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
+        <div v-else-if="!fullBytes" class="p-4">
+          <div class="rounded-lg bg-sp-elev p-4 ring-1 ring-sp-border">
+            <p class="text-xs text-sp-warn">{{ idxError || '响应体为空或已不在内存缓存中' }}</p>
+            <p class="mt-1 text-[11px] text-sp-faint">
+              二进制原始字节保存在内存缓存(32MB 预算)中;开启「持久化」后刷新页面也能从 IndexedDB 重新读取。
+            </p>
+          </div>
+        </div>
+        <ProtoView v-else :bytes="fullBytes" :url="record.url" class="min-h-0 flex-1" />
+      </template>
+
+      <!-- Hex:二进制原始字节 -->
+      <template v-else-if="tab === 'Hex'">
+        <div v-if="loadingBody" class="py-8 text-center text-xs text-sp-faint">正在从 IndexedDB 读取完整响应体…</div>
+        <div v-else-if="!fullBytes" class="p-4">
+          <div class="rounded-lg bg-sp-elev p-4 ring-1 ring-sp-border">
+            <p class="text-xs text-sp-warn">{{ idxError || '响应体为空或已不在内存缓存中' }}</p>
+          </div>
+        </div>
+        <HexView v-else :bytes="hexBytes" />
       </template>
 
       <!-- Headers -->

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { store, clearAll, getBody, selectRecord } from '../store/records';
-import { settings, themeAttrs } from '../store/settings';
+import { DEFAULT_PANEL_WIDTH, settings, themeAttrs } from '../store/settings';
 import { db } from '../capture/db';
 import { maskRecordHeaders } from '../capture/sensitive';
 import { downloadText } from './utils';
@@ -37,10 +37,66 @@ const emit = defineEmits<{
 const locksPageScroll = !props.popout;
 onMounted(() => {
   if (locksPageScroll) lockPageScroll();
+  window.addEventListener('resize', onWinResize);
 });
 onBeforeUnmount(() => {
   if (locksPageScroll) unlockPageScroll();
+  window.removeEventListener('resize', onWinResize);
 });
+
+/**
+ * 抽屉最小宽度:顶栏(搜索 / 方法 / 状态 / 开关 / 按钮)与「列表 + 详情」两栏在这个宽度下才都不至于挤爆。
+ * 更宽的内容(如 MVT 三栏)靠拖拽或双击全宽解决。
+ */
+const MIN_PANEL_WIDTH = 560;
+/** 视口宽度(响应窗口缩放,用来夹取抽屉上限 96vw) */
+const vw = ref(window.innerWidth);
+function onWinResize(): void {
+  vw.value = window.innerWidth;
+}
+const maxPanelWidth = computed(() => Math.round(vw.value * 0.96));
+
+/** 拖动过程中的实时宽度(只在松手时落盘,避免 pointermove 每次写 localStorage) */
+const dragWidth = ref<number | null>(null);
+const resizing = ref(false);
+const panelWidth = computed(() => {
+  const w = dragWidth.value ?? settings.panelWidth;
+  return Math.min(Math.max(w, MIN_PANEL_WIDTH), maxPanelWidth.value);
+});
+
+let dragStartX = 0;
+let dragStartW = 0;
+let dragPointer = -1;
+
+/**
+ * 左边缘拖拽调宽:抽屉贴右侧,所以「鼠标左移 = 变宽」。
+ * 用 pointer capture 接管事件,拖动时鼠标划出分隔条也不会丢;松手才写 settings(自动持久化)。
+ */
+function onResizeDown(e: PointerEvent): void {
+  if (props.popout) return;
+  e.preventDefault();
+  resizing.value = true;
+  dragStartX = e.clientX;
+  dragStartW = panelWidth.value;
+  dragPointer = e.pointerId;
+  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+}
+function onResizeMove(e: PointerEvent): void {
+  if (!resizing.value) return;
+  dragWidth.value = Math.min(Math.max(dragStartW + (dragStartX - e.clientX), MIN_PANEL_WIDTH), maxPanelWidth.value);
+}
+function onResizeUp(e: PointerEvent): void {
+  if (!resizing.value) return;
+  resizing.value = false;
+  if (dragWidth.value != null) settings.panelWidth = dragWidth.value;
+  dragWidth.value = null;
+  (e.currentTarget as HTMLElement).releasePointerCapture?.(dragPointer);
+}
+/** 双击分隔条:在默认宽度与接近全屏之间切换(最常用的一步到位) */
+function onResizeDblClick(): void {
+  const full = maxPanelWidth.value;
+  settings.panelWidth = panelWidth.value >= full - 8 ? DEFAULT_PANEL_WIDTH : full;
+}
 
 /** 状态码区间筛选:err 表示未收到响应(网络层失败) */
 function matchStatus(status: number, f: string): boolean {
@@ -129,10 +185,17 @@ async function exportAll(): Promise<void> {
         truncated,
         // 敏感请求头(Authorization/Cookie/Token 等)在导出中始终掩码
         sensitiveHeadersMasked: true,
-        records: records.map((r) => ({
-          ...maskRecordHeaders(r),
-          body: r.body || getBody(r.id) || '',
-        })),
+        records: records.map((r) => {
+          const copy = maskRecordHeaders(r);
+          // 二进制原始内容不塞进全量导出(可能几十 MB 的 base64),需要时在详情页下载原始文件
+          delete copy.bodyB64;
+          return {
+            ...copy,
+            body: r.binary
+              ? `(二进制响应,${r.size} 字节,导出不含原始内容;可在面板详情页下载)`
+              : r.body || getBody(r.id) || '',
+          };
+        }),
       },
       null,
       2,
@@ -152,13 +215,31 @@ async function clearRecords(): Promise<void> {
     class="sp-root flex flex-col bg-sp-bg font-sans text-sp-fg outline-none"
     tabindex="-1"
     @keydown="onKeydown"
+    :style="popout ? undefined : { width: `${panelWidth}px` }"
     :class="
       popout
         ? 'h-full w-full'
-        : 'fixed inset-y-0 right-0 z-[2147483647] w-[840px] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-sp-border'
+        : [
+            'fixed inset-y-0 right-0 z-[2147483647] max-w-[96vw] shadow-2xl shadow-black/60 ring-1 ring-sp-border',
+            /* 拖动中锁光标与文本选择:指针可能划出面板,别让页面里的文字被框选 */
+            resizing ? 'cursor-col-resize select-none' : '',
+          ]
     "
   >
-    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-sp-border bg-sp-elev/60 px-4">
+    <!-- 左边缘拖拽调宽:抽屉贴右侧,向左拖即变宽;双击在默认/近全屏之间切换 -->
+    <div
+      v-if="!popout"
+      class="absolute inset-y-0 left-0 z-20 w-1.5 cursor-col-resize touch-none transition-colors"
+      :class="resizing ? 'bg-sp-accent' : 'hover:bg-sp-accent/50'"
+      title="拖动调整面板宽度(双击切换全宽)"
+      @pointerdown="onResizeDown"
+      @pointermove="onResizeMove"
+      @pointerup="onResizeUp"
+      @pointercancel="onResizeUp"
+      @dblclick="onResizeDblClick"
+    />
+    <!-- 顶栏在窄面板下允许折行:搜索框保底 150px,其余固定项换到第二行而不是被裁掉 -->
+    <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-sp-border bg-sp-elev/60 px-4 py-1.5">
       <div class="flex shrink-0 items-center gap-2">
         <img :src="logoUrl" alt="" class="h-[18px] w-[18px] shrink-0" draggable="false" />
         <span class="text-sm font-semibold text-sp-fg">接口抓包</span>
@@ -166,7 +247,7 @@ async function clearRecords(): Promise<void> {
       </div>
 
       <div
-        class="ml-2 flex h-8 min-w-0 max-w-md flex-1 items-center gap-2 rounded-md bg-sp-input/80 pr-3 pl-2.5 ring-1 ring-sp-border transition-colors focus-within:ring-sp-accent/60"
+        class="flex h-8 min-w-[150px] max-w-md flex-1 items-center gap-2 rounded-md bg-sp-input/80 pr-3 pl-2.5 ring-1 ring-sp-border transition-colors focus-within:ring-sp-accent/60"
       >
         <svg
           class="h-3.5 w-3.5 shrink-0 text-sp-faint"
@@ -342,7 +423,7 @@ async function clearRecords(): Promise<void> {
         :records="filtered"
         :total="store.records.length"
         :hits="globalHits"
-        class="w-[320px] shrink-0 border-r border-sp-border"
+        class="w-[clamp(220px,34%,320px)] shrink-0 border-r border-sp-border"
         @select="onSelectRecord"
       />
       <!-- RecordDetail 是 v-if/v-else 多根组件,class 无法透传,宽度由这层包装提供 -->

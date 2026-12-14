@@ -42,34 +42,49 @@ export const store = shallowReactive({
  * 响应体统一放这里,列表记录里不再持有 body:
  * - 列表只需要 size,body 内联会让每条记录都背着几十 KB ~ 5MB 的字符串,GC 与内存都吃紧
  * - 有界缓存(按插入顺序淘汰),详情按 id 取;持久化开启时可从 IndexedDB 兜底
+ * - 文本响应存字符串,二进制响应(protobuf 等)存原始字节,两者共用同一份预算与淘汰顺序
  */
 const BODY_MEM_LIMIT = 32 * 1024 * 1024;
-const bodies = new Map<string, string>();
+type BodyPayload = string | Uint8Array;
+const bodies = new Map<string, BodyPayload>();
 let bodyBytes = 0;
 
-export function putBody(id: string, body: string): void {
+function payloadSize(p: BodyPayload): number {
+  return typeof p === 'string' ? p.length : p.byteLength;
+}
+
+export function putBody(id: string, body: BodyPayload): void {
   const prev = bodies.get(id);
   if (prev != null) {
-    bodyBytes -= prev.length;
+    bodyBytes -= payloadSize(prev);
     bodies.delete(id); // 删了再塞:保持 Map 插入顺序即淘汰顺序
   }
   bodies.set(id, body);
-  bodyBytes += body.length;
+  bodyBytes += payloadSize(body);
   while (bodyBytes > BODY_MEM_LIMIT && bodies.size > 1) {
     const first = bodies.keys().next().value as string;
-    bodyBytes -= (bodies.get(first) as string).length;
+    bodyBytes -= payloadSize(bodies.get(first) as BodyPayload);
     bodies.delete(first);
   }
 }
 
+/** 文本响应体;二进制记录返回 null(用 getBodyBytes) */
 export function getBody(id: string): string | null {
-  return bodies.get(id) ?? null;
+  const p = bodies.get(id);
+  return typeof p === 'string' ? p : null;
+}
+
+/** 二进制响应体的原始字节;文本记录返回 null */
+export function getBodyBytes(id: string): Uint8Array | null {
+  const p = bodies.get(id);
+  // 0 字节视为不可用:可能来自历史缓存里底层 buffer 已被页面 transfer 走的 detached 视图
+  return p instanceof Uint8Array && p.byteLength > 0 ? p : null;
 }
 
 function dropBody(id: string): void {
   const prev = bodies.get(id);
   if (prev == null) return;
-  bodyBytes -= prev.length;
+  bodyBytes -= payloadSize(prev);
   bodies.delete(id);
 }
 

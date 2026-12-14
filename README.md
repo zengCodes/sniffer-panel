@@ -29,6 +29,7 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 - **全量捕获**:页面所有 fetch / XHR 请求(方法、状态码、耗时、请求/响应头、请求体、响应体),SSE 流式响应边收边看,多字节字符跨块也按原始字节正确解码;`@run-at document-start` 注入,页面脚本之前就位;另外捕获动态 `<script>` 发起的 JSONP 请求(URL / 耗时 / 回调数据,script 请求看不到状态码与头);
 - **大数据量不卡**:请求按 100ms 批量入库,列表虚拟滚动只渲染视口内十几行,默认保留最近 2000 条;瓦片、轮询刷屏时列表依然跟手;
 - **JSON 索引树**:不 `JSON.parse`,顺序扫一遍原文只记偏移量(TypedArray),内存约为文本的 1~1.5 倍而非 3~5 倍;≤2MB 选中即自动建树,更大的按钮按需构建(10MB 约 50ms),单层超过 300 项自动分批;
+- **二进制 / Protobuf 解析**:`application/x-protobuf`、`application/octet-stream`、图片等二进制响应按原始字节捕获(不再显示 UTF-8 乱码),且捕获时复制一份字节——页面(如 deck.gl 瓦片加载器)把 `ArrayBuffer` 转移给 Worker 也不会把面板里的数据 detach 成 0 字节;详情页 `Protobuf` 页自动识别 Mapbox Vector Tile,按图层 / 要素 / 属性键值 / 几何统计展示,普通 protobuf 按无 schema 的线格式拆成字段树(字段号 + wire type + 值,时间戳量级的 varint 附本地时间);`Hex` 页十六进制查看原始字节,响应体可下载为 `.pbf` 等原始文件,复制为 base64;
 - **响应体搜索**:`Ctrl+F` 在任意大小的响应体里搜(30MB+ 也行),不依赖 JSON 树;支持区分大小写 / 正则 / 全词 / 仅键 / 仅值;结果列表带 JSONPath 与上下文,Enter 逐个跳转,Raw 视图按偏移量虚拟滚动定位并高亮,JSON 树自动展开到命中节点并显示子树命中角标;扫描与建索引优先走 Web Worker(站点 CSP 禁 Worker 时自动回退主线程分片);
 - **大响应友好**:响应体不内联进列表记录(列表只留方法 / 状态 / 耗时 / 大小摘要),统一放 32MB 有界内存缓存;>5MB 标「大」并在详情按需读取;Raw 视图虚拟滚动,几十 MB 也能完整浏览,完整内容一键下载;
 - **流式响应**:SSE 这类边流边收的接口也能实时看到累积内容(1MB 上限);
@@ -45,7 +46,7 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 抓包工具天然会碰到敏感数据,所以这几条是刻意的:
 
 1. **数据只在本地**:不上传任何东西,导出是你自己点按钮触发的浏览器下载;
-2. **持久化默认关闭**:响应体默认只存在内存(默认保留最近 2000 条,响应体进 32MB 有界缓存),刷新即清;开启"持久化"后才写 IndexedDB,且有 7 天 TTL + 1000 条上限自动清理,开启期间面板顶部有常驻警示条;
+2. **持久化默认关闭**:响应体默认只存在内存(默认保留最近 2000 条,响应体进 32MB 有界缓存),刷新即清;开启"持久化"后才写 IndexedDB,且有 7 天 TTL + 1000 条上限自动清理,开启期间面板顶部有常驻警示条(二进制响应以 base64 落库,单条超过 8MB 不落库);
 3. **敏感请求头掩码**:`Authorization` / `Cookie` / `Set-Cookie` / 各类 token、api-key、secret,在落库和导出时**始终掩码**(明文只存在内存);面板里默认掩码显示,眼睛按钮临时显形(仅当前视图);
 4. **捕获开关**:暂停记录新请求,银行/邮箱等敏感站点建议关掉再逛;
 5. **不进 iframe**(`@noframes`):不会在每个 iframe 里重复 hook、重复存数据;
@@ -105,11 +106,19 @@ DevTools 的 Network 面板很好用,但有几个烦人的地方:
 - **强调色**:蓝(默认)/ 紫 / 青 / 橙,只作用于选中行、聚焦环、未读角标、主按钮;状态码、请求方法、JSON 语法高亮的语义色不随强调色变;
 - 选择写入本站 localStorage,和「捕获」「持久化」一样按站点记忆;面板弹出为独立窗口时两处同步。
 
-### 详情页三个 Tab
+### 面板宽度
+
+面板贴右侧打开,默认 840px。拖动面板**左边缘**可调宽(560px ~ 96% 视口),**双击**边缘在「默认宽度」和「近全屏」之间切换——MVT 这类多栏详情、或想边看页面边比对时用得上;宽度写入本站 localStorage,刷新后保持。面板收窄时记录列表按比例收窄(220~320px),MVT 属性表自动从三列降为两列 / 单列,顶栏拥挤时折成两行而不是裁掉按钮。
+
+### 详情页 Tab
+
+Tab 按响应类型自动切换:文本响应是「JSON 树 / Raw / Headers」,二进制响应是「Protobuf / Hex / Headers」。
 
 - **JSON 树**:响应体可解析成 JSON 时展示为可折叠的索引树(只记偏移,不解析成对象);双击属性名 / 值 / 子树分别复制;超长字符串点击"展开全部"弹层查看,可复制/下载;>2MB 的响应点"构建 JSON 索引树"按需建树;
 - **Raw**:虚拟滚动的纯文本视图,任意大小都能完整浏览(单行 JSON 按宽度自动折成视觉行,带行号);
-- **搜索(Ctrl+F)**:JSON / Raw 两页共用搜索条;选项有区分大小写、正则、全词、范围(全部 / 仅键 / 仅值,需已建索引树);结果列表显示 JSONPath 与上下文,点"树"切到 JSON 树并展开定位;Enter / Shift+Enter 下一个 / 上一个,最多收集 1000 处(超出提示"已截断")。
+- **Protobuf**(二进制响应):先按 MVT 试解,识别成矢量瓦片就展示图层列表、要素列表(虚拟滚动)、属性键值、几何点数与包围盒,可复制单要素 JSON;否则按 protobuf 线格式拆成可展开的字段树(字段号 + wire type + 值),不是 protobuf 会提示并引导到 Hex;
+- **Hex**(二进制响应):十六进制视图(偏移 + 16 列 hex + ASCII),虚拟滚动,几 MB 的瓦片也不卡;响应体可下载为原始文件(瓦片默认 `.pbf`),复制为 base64;
+- **搜索(Ctrl+F)**:JSON / Raw 两页共用搜索条;选项有区分大小写、正则、全词、范围(全部 / 仅键 / 仅值,需已建索引树);结果列表显示 JSONPath 与上下文,点"树"切到 JSON 树并展开定位;Enter / Shift+Enter 下一个 / 上一个,最多收集 1000 处(超出提示"已截断");二进制响应的正文不参与全文搜索,可在 Protobuf / Hex 页直接查看;
 - **Headers**:请求/响应头明细(敏感头掩码,眼睛按钮显形),含 URL、方法、耗时、请求体(前 2000 字符)。
 
 ### 三个开关
@@ -136,10 +145,11 @@ pnpm build:userscript  # 只构建油猴脚本,产物在 dist/sniffer-panel.user
 pnpm build:extension   # 只构建浏览器扩展,产物在 dist-extension/ + dist-extension.zip
 pnpm preview           # 预览构建产物,访问 http://localhost:4173/demo.html 体验
 node scripts/gen-big-json.mjs      # 重新生成 public/api 下的 big/huge.json 测试大文件
+node scripts/gen-proto-samples.mjs # 重新生成 public/api 下的 MVT / protobuf 测试样本
 python scripts/make-logo-assets.py # 更换 LOGO 后重新缩放出各尺寸 favicon(含扩展图标 48px)
 ```
 
-`public/demo.html` 是一个模拟"目标网站"的测试页,故意包含大响应、404、XHR 混用等场景;`big.json`(~3MB)与 `huge.json`(~10MB)体积太大不入库,用上面的脚本现生成。
+`public/demo.html` 是一个模拟"目标网站"的测试页,故意包含大响应、404、XHR 混用、MVT / protobuf 二进制等场景;`big.json`(~3MB)与 `huge.json`(~10MB)体积太大不入库,用上面的脚本现生成;MVT / protobuf 小样本会随仓库提交。
 
 ## 目录结构
 
@@ -150,6 +160,7 @@ src/
 ├── types.ts             # CapturedRecord 等类型
 ├── capture/
 │   ├── hook.ts          # fetch/XHR 捕获逻辑(开关、持久化门控、掩码落库)
+│   ├── payload.ts       # 响应体提取与文本 / 二进制判定(纯函数,可单测)
 │   ├── jsonp.ts         # JSONP 捕获:发现动态 script,包装全局回调读取响应数据
 │   ├── id.ts            # 跨 fetch/XHR/JSONP 共用的记录 id 生成
 │   ├── db.ts            # IndexedDB 薄封装(v2:ts 索引 + purge 清理)
@@ -157,6 +168,10 @@ src/
 ├── store/
 │   ├── records.ts       # 批量入库 + 2000 条内存窗口 + 32MB 响应体缓存 + 按 id 索引
 │   └── settings.ts      # capture/persist/showSecrets 开关 + 主题(mode/accent),localStorage
+├── proto/
+│   ├── bytes.ts         # 二进制工具:严格 UTF-8、base64、hex、protobuf 读取游标
+│   ├── wire.ts          # 通用 protobuf 线格式解码(没有 .proto 也能拆字段树)
+│   └── mvt.ts           # Mapbox Vector Tile 解码(图层 / 要素 / 属性 / 几何)
 └── ui/
     ├── mount.ts         # Shadow DOM 挂载 + 面板事件隔离(页面内与弹出窗口共用)
     ├── main.css         # 面板样式:主题令牌(深/浅两套取值 + 四种强调色)+ Tailwind
@@ -170,6 +185,9 @@ src/
     ├── HitList.vue       # 搜索结果列表(JSONPath + 上下文)
     ├── BodySearch.vue    # 搜索条(输入 / 选项 / 上一处下一处 / 进度)
     ├── RawView.vue       # Raw 视图:视觉行表 + 虚拟滚动 + 命中高亮
+    ├── HexView.vue       # Hex 视图:十六进制 + ASCII,虚拟滚动,二进制响应用
+    ├── ProtoView.vue     # 二进制响应入口:MVT / 通用 protobuf 字段树 / 未识别提示
+    ├── MvtView.vue       # MVT 结构化视图:图层、要素列表、属性与几何
     ├── bodySearch.ts     # 搜索组合式状态 useBodySearch(防抖、中断、代际号防旧结果覆盖)
     ├── globalSearch.ts   # 列表全文搜索:跨记录扫描 URL / 头 / 请求体 / 响应体,命中计数与进度
     ├── scanCore.ts       # 扫描核心:分片 indexOf / 正则,可中断,主线程与 Worker 共用
@@ -198,7 +216,8 @@ dist-extension.zip           # 扩展发布包(zip 根即 manifest.json)
 
 ## 已知限制
 
-- 二进制响应(Blob / ArrayBuffer / FormData)只显示大小,不解码;
+- 二进制响应按原始字节捕获,protobuf / MVT 有解析视图;但普通 protobuf 没有 .proto 就没有字段名,只能按字段号 + wire type 展示;图片、压缩包等非 protobuf 二进制只有 Hex 视图;
+- XHR 在 `responseType='text'` 下拿不到原始字节,这类二进制响应仍按文本(可能乱码)展示;请求体是二进制时只显示占位文本;
 - 面板字号固定(以 16px 为基准、长度全部 px 化),不跟随浏览器"默认字号"偏好缩放——这是为了不被宿主站点根字号带跑而做的取舍;
 - 内存列表默认只保留最近 2000 条,更早的记录会被淘汰;需要跨会话追溯请开启持久化(最多 1000 条,保留 7 天);
 - 个别站点 CSP 严格或注入时序特殊,可能抓不全(`@grant none` 脚本的固有情况);

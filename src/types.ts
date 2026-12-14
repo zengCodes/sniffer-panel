@@ -25,10 +25,14 @@ export interface CapturedRecord {
   reqBody: string;
   /** 原始响应体文本;超限时为空串,完整内容仅存于 IndexedDB */
   body: string;
-  /** body 字符数 */
+  /** 响应体大小:文本为字符数,二进制为字节数 */
   size: number;
   /** body 超过内存阈值,详情需从 IndexedDB 读取 */
   oversized: boolean;
   /** 流式响应(SSE 等) */
   streamed: boolean;
+  /** 二进制响应(protobuf / 图片等):body 文本为空,详情走 Protobuf / Hex 视图 */
+  binary?: boolean;
+  /** 二进制响应体的 base64(仅持久化记录;内存里的原始字节放在 body 缓存) */
+  bodyB64?: string;
 }

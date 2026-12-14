@@ -23,15 +23,20 @@ export interface SnifferSettings {
   mode: ThemeMode;
   /** 强调色 */
   accent: ThemeAccent;
+  /** 页面内抽屉的宽度(px):MVT 这类多栏内容可以拖到接近全屏 */
+  panelWidth: number;
 }
 
 const KEY = 'sniffer-panel:settings';
+/** 抽屉默认宽度:够放下「列表 + 一般 JSON 详情」,更宽的内容靠用户拖拽或独立窗口 */
+export const DEFAULT_PANEL_WIDTH = 840;
 const DEFAULTS: SnifferSettings = {
   capture: true,
   persist: false,
   showSecrets: false,
   mode: 'dark',
   accent: 'blue',
+  panelWidth: DEFAULT_PANEL_WIDTH,
 };
 
 /** 枚举字段只接受预设值,防止手改 localStorage 后出现未知主题 */
@@ -44,11 +49,14 @@ function load(): SnifferSettings {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS };
     const saved = JSON.parse(raw) as Partial<SnifferSettings>;
+    // 宽度可能被手改成负数/字符串,这里只接受有限正数;范围交给渲染时按视口夹取
+    const width = Number(saved.panelWidth);
     return {
       ...DEFAULTS,
       ...saved,
       mode: pick(THEME_MODES, saved.mode, DEFAULTS.mode),
       accent: pick(THEME_ACCENTS, saved.accent, DEFAULTS.accent),
+      panelWidth: Number.isFinite(width) && width > 0 ? Math.round(width) : DEFAULTS.panelWidth,
     };
   } catch {
     logger.warn('settings', 'load-failed');

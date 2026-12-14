@@ -7,11 +7,15 @@ import { maskRecordHeaders } from './sensitive';
 import { logger } from '../debug';
 import { nextRecordId } from './id';
 import { startJsonpCapture } from './jsonp';
+import { extractPayload } from './payload';
+import { bytesToBase64 } from '../proto/bytes';
 
 /** body 超过该阈值标记为"大"(列表徽标 + 详情按需读取) */
 const MAX_INLINE_BODY = 5 * 1024 * 1024;
 /** 流式响应(SSE 等)累积的文本上限 */
 const MAX_STREAM_BODY = 1 * 1024 * 1024;
+/** 二进制响应落库上限:base64 会膨胀约 1/3,再大就不写 IndexedDB(本次会话仍可查看) */
+const MAX_PERSIST_BINARY = 8 * 1024 * 1024;
 
 function headersToPairs(h?: Headers): HeaderPair[] {
   const out: HeaderPair[] = [];
@@ -21,38 +25,6 @@ function headersToPairs(h?: Headers): HeaderPair[] {
     /* 头不可枚举时忽略 */
   }
   return out;
-}
-
-/** 从 ajax-hooker 的响应对象中提取文本形式的 body */
-function extractBody(type: 'xhr' | 'fetch', resp: {
-  text?: string | null;
-  json?: unknown;
-  blob?: Blob | null;
-  arrayBuffer?: ArrayBuffer | null;
-  formData?: FormData | null;
-  response?: unknown;
-  responseText?: string | null;
-}): string {
-  try {
-    if (type === 'fetch') {
-      if (resp.text != null) return resp.text;
-      if (resp.json != null) return JSON.stringify(resp.json);
-      if (resp.blob) return `(二进制 Blob,${resp.blob.size} bytes,未解码)`;
-      if (resp.arrayBuffer) return `(二进制 ArrayBuffer,${resp.arrayBuffer.byteLength} bytes,未解码)`;
-      if (resp.formData) return '(FormData,未展示)';
-      return '';
-    }
-    // XHR
-    if (typeof resp.responseText === 'string') return resp.responseText;
-    const r = resp.response;
-    if (typeof r === 'string') return r;
-    if (r instanceof Blob) return `(二进制 Blob,${r.size} bytes,未解码)`;
-    if (r instanceof ArrayBuffer) return `(二进制 ArrayBuffer,${r.byteLength} bytes,未解码)`;
-    if (r && typeof r === 'object') return JSON.stringify(r);
-  } catch {
-    /* 响应体不可读时返回空,不影响页面 */
-  }
-  return '';
 }
 
 /**
@@ -92,6 +64,11 @@ export function startCapture(): void {
           resp.json === undefined &&
           resp.response === undefined &&
           resp.responseText === undefined;
+        // 响应体可能是文本,也可能是 protobuf / 图片这类二进制:先分类,再决定存什么
+        const payload = extractPayload(request.type, resp, contentType);
+        const bodySize = payload.binary
+          ? (payload.bytes?.byteLength ?? payload.blob?.size ?? 0)
+          : payload.text.length;
 
         const record: CapturedRecord = {
           id,
@@ -114,20 +91,44 @@ export function startCapture(): void {
                   ? String(request.data)
                   : '',
           body: '',
-          size: 0,
-          oversized: false,
+          size: bodySize,
+          oversized: bodySize > MAX_INLINE_BODY,
           streamed,
+          binary: payload.binary,
         };
 
         if (!streamed) {
-          const text = extractBody(request.type, resp);
-          record.size = text.length;
-          if (record.size > MAX_INLINE_BODY) record.oversized = true;
-          // 列表记录不内联响应体,统一放有界缓存,详情按 id 取(避免每条记录都背着大字符串)
-          putBody(id, text);
-          // 持久化默认关闭;开启时才落库,且敏感头先掩码(明文凭据只存在于内存)
-          if (settings.persist) {
-            db.put({ ...maskRecordHeaders(record), body: text });
+          if (payload.binary) {
+            // 二进制:原始字节进有界缓存,详情页按需解码;文本视图不存(乱码字符串没有意义)
+            if (payload.bytes && payload.bytes.byteLength > 0) {
+              putBody(id, payload.bytes);
+              if (settings.persist && payload.bytes.byteLength <= MAX_PERSIST_BINARY) {
+                db.put({ ...maskRecordHeaders(record), body: '', bodyB64: bytesToBase64(payload.bytes) });
+              }
+            } else if (payload.blob) {
+              // XHR responseType='blob':响应回调里同步拿不到字节,先入库占位,读完再回填
+              const blob = payload.blob;
+              void blob
+                .arrayBuffer()
+                .then((buf) => {
+                  const bytes = new Uint8Array(buf);
+                  putBody(id, bytes);
+                  updateRecord(id, { size: bytes.byteLength });
+                  if (settings.persist && bytes.byteLength <= MAX_PERSIST_BINARY) {
+                    db.put({ ...maskRecordHeaders(record), body: '', bodyB64: bytesToBase64(bytes) });
+                  }
+                })
+                .catch(() => {
+                  /* Blob 读不出来时保持"只有大小"的状态,不影响其他记录 */
+                });
+            }
+          } else {
+            // 列表记录不内联响应体,统一放有界缓存,详情按 id 取(避免每条记录都背着大字符串)
+            putBody(id, payload.text);
+            // 持久化默认关闭;开启时才落库,且敏感头先掩码(明文凭据只存在于内存)
+            if (settings.persist) {
+              db.put({ ...maskRecordHeaders(record), body: payload.text });
+            }
           }
         } else if (!streamDecoder) {
           streamDecoder = new TextDecoder();

@@ -144,6 +144,11 @@ onBeforeUnmount(() => {
                 v-if="r.streamed"
                 class="rounded bg-sp-bool/15 px-1.5 py-0.5 text-[10px] text-sp-bool"
               >流</span>
+              <span
+                v-if="r.binary"
+                class="rounded bg-sp-bool/15 px-1.5 py-0.5 text-[10px] text-sp-bool"
+                title="二进制响应(protobuf / 图片等),详情页可解析或查看 Hex"
+              >bin</span>
               <span v-if="r.oversized" class="rounded bg-sp-warn/15 px-1.5 py-0.5 text-[10px] text-sp-warn">大</span>
               <span
                 v-if="hitLabel(r.id)"

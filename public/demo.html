@@ -30,6 +30,10 @@
     <button onclick="xhrBig()">GET 大响应体(XHR)<small>验证 XHR 的大 body</small></button>
     <button onclick="postSave()">POST 保存(fetch)<small>带请求体 + 201 响应</small></button>
     <button onclick="fetch404()">GET 不存在接口(fetch)<small>404 状态码染色验证</small></button>
+    <button onclick="fetchTile()">GET 矢量瓦片(fetch arrayBuffer)<small>application/x-protobuf 的 MVT,详情页可解析图层 / 要素</small></button>
+    <button onclick="fetchProto()">GET protobuf 消息(fetch arrayBuffer)<small>普通 protobuf,按字段树展示</small></button>
+    <button onclick="xhrTile()">GET 矢量瓦片(XHR arraybuffer)<small>XMLHttpRequest responseType = arraybuffer</small></button>
+    <button onclick="fetchTileTransferred()">GET 矢量瓦片(arrayBuffer 转移给 Worker)<small>模拟 deck.gl 把 buffer transfer 给 Worker,验证面板字节不被 detach</small></button>
   </div>
   <script>
     function fetchUsers() { fetch('/api/users.json').then(r => r.json()).then(d => console.log('users', d.count)); }
@@ -51,6 +55,28 @@
       fetch('/api/save.json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'demo', tags: ['a', 'b'] }) });
     }
     function fetch404() { fetch('/api/not-exist').catch(() => {}); }
+    function fetchTile() {
+      fetch('/api/tile-demo.pbf').then((r) => r.arrayBuffer()).then((b) => console.log('tile bytes:', b.byteLength));
+    }
+    function fetchProto() {
+      fetch('/api/message-demo.pb').then((r) => r.arrayBuffer()).then((b) => console.log('protobuf bytes:', b.byteLength));
+    }
+    function xhrTile() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/tile-demo.pbf');
+      xhr.responseType = 'arraybuffer';
+      xhr.onload = () => console.log('xhr tile bytes:', xhr.response.byteLength);
+      xhr.send();
+    }
+    function fetchTileTransferred() {
+      fetch('/api/tile-demo.pbf').then((r) => r.arrayBuffer()).then((buf) => {
+        // deck.gl 一类 loader 会把 arrayBuffer 转移给 Worker;共享同一 buffer 的抓包缓存会因此被 detach
+        const w = new Worker(URL.createObjectURL(new Blob(['self.onmessage = () => {}'], { type: 'text/javascript' })));
+        w.postMessage(buf, [buf]);
+        setTimeout(() => w.terminate(), 100);
+        console.log('tile transferred, remaining:', buf.byteLength);
+      });
+    }
   </script>
 </body>
 </html>
